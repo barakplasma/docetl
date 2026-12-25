@@ -8,15 +8,20 @@ without changing its prompt or result parsing.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
+import math
+import random
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
+from email.utils import parsedate_to_datetime
 from pathlib import Path
-from typing import Any, Iterable, Iterator
+from typing import Any, Iterable, Iterator, TypeVar
 from weakref import WeakValueDictionary
 
 from .models import SCHEDULING_ONLY_CONFIG_KEYS
@@ -28,11 +33,19 @@ except ImportError:  # pragma: no cover - exercised only on non-POSIX platforms
 
 
 TERMINAL_BATCH_STATES = {"completed", "failed", "expired", "cancelled"}
+_OPENAI_BATCH_STATES = TERMINAL_BATCH_STATES | {
+    "validating",
+    "in_progress",
+    "finalizing",
+    "cancelling",
+}
 SUPPORTED_LITELLM_BATCH_PROVIDERS = frozenset(
     {"openai", "azure", "vertex_ai", "bedrock", "hosted_vllm"}
 )
 _THREAD_LOCKS: WeakValueDictionary[str, threading.Lock] = WeakValueDictionary()
 _THREAD_LOCKS_GUARD = threading.Lock()
+_MAX_PROVIDER_HTTP_RETRIES = 5
+_ProviderResult = TypeVar("_ProviderResult")
 
 
 class ExecutionError(RuntimeError):
@@ -186,7 +199,10 @@ def _result_from_row(row: dict[str, Any]) -> BatchResult:
 
 
 def _ordered_results(
-    requests: list[BatchRequest], rows: list[dict[str, Any]]
+    requests: list[BatchRequest],
+    rows: list[dict[str, Any]],
+    *,
+    missing_status: str | None = None,
 ) -> list[BatchResult]:
     try:
         parsed = [_result_from_row(row) for row in rows]
@@ -207,11 +223,13 @@ def _ordered_results(
     missing = [
         request.custom_id for request in requests if request.custom_id not in by_id
     ]
-    if missing:
+    if missing and missing_status is None:
         preview = ", ".join(missing[:5])
         raise _IncompleteBatchOutputError(
             f"Batch output is missing {len(missing)} request(s): {preview}"
         )
+    for custom_id in missing:
+        by_id[custom_id] = BatchResult(custom_id, None, {"code": missing_status})
     return [by_id[request.custom_id] for request in requests]
 
 
@@ -372,6 +390,304 @@ def _execute_provider_batch(
     if error_path.exists():
         rows.extend(_read_jsonl(error_path))
     return _ordered_results(requests, rows)
+
+
+def _provider_http_status(exc: Exception) -> int | None:
+    return _get(_get(exc, "response"), "status_code", _get(exc, "status_code"))
+
+
+def _retry_after_seconds(exc: Exception, default: float) -> float:
+    headers = _get(_get(exc, "response"), "headers") or _get(exc, "headers") or {}
+    for key, value in headers.items():
+        if key.lower() == "retry-after":
+            try:
+                seconds = float(value)
+            except (ValueError, TypeError):
+                try:
+                    seconds = parsedate_to_datetime(value).timestamp() - time.time()
+                except (ValueError, TypeError, OverflowError):
+                    return default
+                return max(0, seconds)
+            return seconds if math.isfinite(seconds) and seconds >= 0 else default
+    return default
+
+
+class _ResilientProviderCalls:
+    def __init__(self, config: dict[str, Any], job_dir: Path) -> None:
+        self.provider_kwargs = _provider_kwargs(config)
+        self.provider_kwargs.update(max_retries=0, num_retries=0)
+        if config.get("routing_model"):
+            self.provider_kwargs["model"] = config["routing_model"]
+        self.job_dir = job_dir
+        self.stop_requested = config.get("_stop_requested")
+        self.stop_event = config.get("_stop_event")
+        timeout = config.get("timeout_seconds")
+        self.deadline = None if timeout is None else time.monotonic() + float(timeout)
+
+    def remaining(self) -> float | None:
+        if (self.stop_event is not None and self.stop_event.is_set()) or (
+            self.stop_requested is not None and self.stop_requested()
+        ):
+            raise asyncio.CancelledError()
+        if self.deadline is None:
+            return None
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError(
+                f"Timed out waiting for provider batch at {self.job_dir}; "
+                "rerun the pipeline to resume it"
+            )
+        return remaining
+
+    def wait(self, seconds: float) -> None:
+        remaining = self.remaining()
+        delay = seconds if remaining is None else min(seconds, remaining)
+        if self.stop_event is None:
+            time.sleep(delay)
+        else:
+            self.stop_event.wait(delay)
+        self.remaining()
+
+    def call(
+        self,
+        call: Callable[..., _ProviderResult],
+        *,
+        retry_safe: bool = False,
+        **kwargs: Any,
+    ) -> _ProviderResult:
+        from httpx import NetworkError, TimeoutException
+        from openai import APIConnectionError
+
+        for retry in range(_MAX_PROVIDER_HTTP_RETRIES + 1):
+            remaining = self.remaining()
+            call_kwargs = {**self.provider_kwargs, **kwargs}
+            if remaining is not None:
+                configured = call_kwargs.get("timeout") or call_kwargs.get(
+                    "request_timeout"
+                )
+                if configured is not None and not isinstance(configured, (int, float)):
+                    configured = _get(configured, "read")
+                call_kwargs["timeout"] = (
+                    remaining if configured is None else min(configured, remaining)
+                )
+            try:
+                return call(**call_kwargs)
+            except Exception as exc:
+                status = _provider_http_status(exc)
+                transient = status in {500, 502, 503, 504} or isinstance(
+                    exc,
+                    (APIConnectionError, NetworkError, TimeoutException, TimeoutError),
+                )
+                if retry == _MAX_PROVIDER_HTTP_RETRIES or not (
+                    status == 429 or (retry_safe and transient)
+                ):
+                    raise
+                self.wait(
+                    _retry_after_seconds(exc, default=random.uniform(0, 2**retry))
+                )
+        raise AssertionError("Provider retry loop did not return or raise")
+
+
+def _validated_provider_file_rows(path: Path) -> list[dict[str, Any]]:
+    try:
+        rows = _read_jsonl(path)
+    except UnicodeError as exc:
+        raise BatchExecutionError(f"Invalid UTF-8 in batch output {path}") from exc
+    for row in rows:
+        if not isinstance(row, dict):
+            raise BatchExecutionError(f"Malformed batch row in {path}")
+        error = row.get("error")
+        response = row.get("response")
+        if error is not None and (
+            not isinstance(error, dict) or not isinstance(error.get("code"), str)
+        ):
+            raise BatchExecutionError(f"Malformed batch row error in {path}")
+        if response is None:
+            if error is None:
+                raise BatchExecutionError(
+                    f"Batch row has no response or error in {path}"
+                )
+            continue
+        if (
+            not isinstance(response, dict)
+            or type(response.get("status_code")) is not int
+            or not 100 <= response["status_code"] <= 599
+            or not isinstance(response.get("body"), dict)
+        ):
+            raise BatchExecutionError(f"Malformed batch row response in {path}")
+    return rows
+
+
+def _provider_id(value: Any, name: str) -> str:
+    identifier = _get(value, name)
+    if not isinstance(identifier, str) or not identifier.strip():
+        raise BatchExecutionError(f"Provider batch response is missing {name}")
+    return identifier
+
+
+def _batch_status(batch: Any) -> str:
+    status = _get(batch, "status")
+    if not isinstance(status, str) or status not in _OPENAI_BATCH_STATES:
+        raise BatchExecutionError(f"Unknown provider batch status {status!r}")
+    return status
+
+
+def execute_resilient_job(
+    requests: list[BatchRequest], config: dict[str, Any], job_dir: Path
+) -> tuple[str, list[BatchResult]]:
+    """Execute or resume one provider job, returning its terminal status and rows."""
+    from litellm import create_batch, create_file, file_content, retrieve_batch
+
+    if not requests or len({request.url for request in requests}) != 1:
+        raise ValueError("A provider job needs requests targeting one endpoint")
+    if len({request.custom_id for request in requests}) != len(requests):
+        raise ValueError("Batch request custom_id values must be unique")
+
+    calls = _ResilientProviderCalls(config, job_dir)
+    input_path = job_dir / "input.jsonl"
+    manifest_path = job_dir / "manifest.json"
+    with _job_lock(job_dir):
+        unknown_submission = (
+            f"Provider batch submission outcome is unknown at {manifest_path}; "
+            "reconcile the provider job before resuming"
+        )
+        state: dict[str, Any] = {"backend": "litellm"}
+        if manifest_path.exists():
+            try:
+                state = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (ValueError, UnicodeError) as exc:
+                raise BatchExecutionError(
+                    f"Invalid provider batch manifest at {manifest_path}"
+                ) from exc
+            if not isinstance(state, dict):
+                raise BatchExecutionError(
+                    f"Invalid provider batch manifest at {manifest_path}"
+                )
+            if state.get("submission_pending") is True:
+                raise BatchExecutionError(unknown_submission)
+            if state.get("backend") != "litellm" or not isinstance(
+                state.get("submission_pending", False), bool
+            ):
+                raise BatchExecutionError(
+                    f"Invalid provider batch manifest at {manifest_path}"
+                )
+            _provider_id(state, "input_file_id")
+            if "batch_id" in state or state.get("submission_pending") is False:
+                _provider_id(state, "batch_id")
+            if "status" in state:
+                _provider_id(state, "batch_id")
+                status = _batch_status(state)
+                if status in TERMINAL_BATCH_STATES and not {
+                    "output_file_id",
+                    "error_file_id",
+                }.issubset(state):
+                    raise BatchExecutionError(
+                        f"Missing provider file metadata at {manifest_path}"
+                    )
+            if not input_path.exists():
+                raise BatchExecutionError(
+                    f"Missing provider batch input at {input_path}"
+                )
+        elif any(
+            (job_dir / name).exists() for name in ("output.jsonl", "errors.jsonl")
+        ):
+            raise BatchExecutionError(
+                f"Missing provider batch manifest at {manifest_path}"
+            )
+
+        def checkpoint(**updates: Any) -> None:
+            state.update(updates)
+            atomic_write(
+                manifest_path, json.dumps(state, indent=2, sort_keys=True) + "\n"
+            )
+
+        material = _jsonl(request.as_dict() for request in requests)
+        if not input_path.exists():
+            atomic_write(input_path, material)
+        elif input_path.read_text(encoding="utf-8") != material:
+            raise BatchExecutionError(
+                f"Requests differ from checkpoint at {input_path}"
+            )
+
+        if not state.get("input_file_id"):
+
+            def upload(**kwargs: Any) -> Any:
+                with input_path.open("rb") as input_file:
+                    return create_file(file=input_file, purpose="batch", **kwargs)
+
+            uploaded = calls.call(upload)
+            checkpoint(input_file_id=_provider_id(uploaded, "id"))
+
+        def record_status(batch: Any) -> None:
+            status = _batch_status(batch)
+            updates = {"status": status}
+            if status in TERMINAL_BATCH_STATES:
+                for key in ("output_file_id", "error_file_id"):
+                    identifier = _get(batch, key)
+                    updates[key] = (
+                        _provider_id(batch, key) if identifier is not None else None
+                    )
+            if any(state.get(key) != value for key, value in updates.items()):
+                checkpoint(**updates)
+
+        if not state.get("batch_id"):
+
+            def submit(**kwargs: Any) -> Any:
+                checkpoint(submission_pending=True)
+                try:
+                    batch = create_batch(
+                        completion_window=config.get("completion_window", "24h"),
+                        endpoint=requests[0].url,
+                        input_file_id=state["input_file_id"],
+                        metadata=config.get("metadata"),
+                        **kwargs,
+                    )
+                    batch_id = _provider_id(batch, "id")
+                except Exception as exc:
+                    if _provider_http_status(exc) in {400, 401, 403, 404, 422, 429}:
+                        state.pop("submission_pending")
+                        checkpoint()
+                        raise
+                    raise BatchExecutionError(unknown_submission) from exc
+                checkpoint(batch_id=batch_id, submission_pending=False)
+                return batch
+
+            record_status(calls.call(submit))
+
+        batch_id = _provider_id(state, "batch_id")
+        while state.get("status") not in TERMINAL_BATCH_STATES:
+            batch = calls.call(retrieve_batch, batch_id=batch_id, retry_safe=True)
+            if _get(batch, "id", batch_id) != batch_id:
+                raise BatchExecutionError(
+                    f"Provider returned a different batch for {batch_id}"
+                )
+            record_status(batch)
+            if state["status"] not in TERMINAL_BATCH_STATES:
+                calls.wait(float(config.get("poll_interval_seconds", 30)))
+
+        rows = []
+        for id_key, filename in (
+            ("output_file_id", "output.jsonl"),
+            ("error_file_id", "errors.jsonl"),
+        ):
+            file_id = state.get(id_key)
+            if file_id is None:
+                continue
+            file_id = _provider_id(state, id_key)
+            path = job_dir / filename
+            if not path.exists():
+                contents = calls.call(file_content, file_id=file_id, retry_safe=True)
+                try:
+                    atomic_write(path, _content_text(contents))
+                except UnicodeError as exc:
+                    raise BatchExecutionError(
+                        f"Invalid UTF-8 in batch output {path}"
+                    ) from exc
+            rows.extend(_validated_provider_file_rows(path))
+        status = state["status"]
+        return status, _ordered_results(
+            requests, rows, missing_status=None if status == "completed" else status
+        )
 
 
 def _cli_args(engine_args: dict[str, Any]) -> list[str]:
