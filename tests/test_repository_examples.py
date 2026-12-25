@@ -153,6 +153,7 @@ def test_pipeline_example_executes_offline(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    import docetl.execution.resilient as resilient_module
     import docetl.execution.runtime as runtime_module
     import docetl.operations.utils.api as api_module
 
@@ -170,6 +171,14 @@ def test_pipeline_example_executes_offline(
         ]
 
     monkeypatch.setattr(runtime_module, "execute_batch", fake_execute_batch)
+    monkeypatch.setattr(
+        resilient_module,
+        "execute_resilient_job",
+        lambda requests, config, job_dir: (
+            "completed",
+            fake_execute_batch(requests, config),
+        ),
+    )
     config = yaml.safe_load(example_path.read_text(encoding="utf-8"))
     rows = _synthetic_rows(example_path)
     for name in config.get("datasets", {}):

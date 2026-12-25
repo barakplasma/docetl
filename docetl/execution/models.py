@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
+from urllib.parse import urlsplit
 
 # Settings that change where or how often a plan runs, but not what it
 # computes. They are excluded from plan and job identity so that tuning them
@@ -51,6 +53,70 @@ class ExecutionPolicy:
     target: ExecutionTarget
     config: dict[str, Any] = field(default_factory=dict)
     concurrency: int = 1
+
+    def resilient_map(self, operation_type: str) -> bool:
+        """Select the OpenAI map lifecycle without changing other backends."""
+        cfg = self.config
+        requested = bool({"max_concurrent_batches", "max_request_retries"} & cfg.keys())
+        eligible = (
+            operation_type == "map"
+            and self.target is ExecutionTarget.PROVIDER_BATCH
+            and cfg.get("provider", "openai") == "openai"
+            and cfg.get("fallback") is None
+        )
+        if requested and not eligible:
+            raise ValueError(
+                "max_concurrent_batches and max_request_retries require an OpenAI "
+                "batch map without fallback"
+            )
+        if not eligible or not (requested or cfg.get("provider") == "openai"):
+            return False
+        for key in (
+            "max_batch_requests",
+            "max_batch_bytes",
+            "max_concurrent_batches",
+            "max_request_retries",
+        ):
+            value = cfg.get(key, 1)
+            minimum = 0 if key == "max_request_retries" else 1
+            if type(value) is not int or value < minimum:
+                raise ValueError(f"execution.{key} must be an integer >= {minimum}")
+        for key in ("poll_interval_seconds", "timeout_seconds", "cost_multiplier"):
+            value = cfg.get(key, 1)
+            if (
+                type(value) not in (int, float)
+                or not math.isfinite(value)
+                or value < 0
+                or (key == "timeout_seconds" and value == 0)
+            ):
+                raise ValueError(f"Invalid execution.{key}")
+        window = cfg.get("completion_window", "24h")
+        if not isinstance(window, str) or not window.strip():
+            raise ValueError("execution.completion_window must be a nonempty string")
+        if cfg.get("deadline_seconds") is not None:
+            raise ValueError("Use timeout_seconds to pause and resume a batch map")
+        kwargs = cfg.get("provider_kwargs", {})
+        if (
+            not isinstance(kwargs, dict)
+            or "base_url" in kwargs
+            or {"api_base", "api_key", "base_url"} & cfg.keys()
+        ):
+            raise ValueError("Use execution.provider_kwargs.api_base for the gateway")
+        if "api_base" in kwargs:
+            base = kwargs["api_base"]
+            url = urlsplit(base if isinstance(base, str) else "")
+            if (
+                url.scheme not in {"http", "https"}
+                or not url.hostname
+                or url.username is not None
+                or url.query
+                or url.fragment
+            ):
+                raise ValueError(
+                    "execution.provider_kwargs.api_base must be an HTTP(S) URL "
+                    "without credentials, query parameters or a fragment"
+                )
+        return True
 
     @classmethod
     def from_config(cls, config: dict[str, Any]) -> "ExecutionPolicy":

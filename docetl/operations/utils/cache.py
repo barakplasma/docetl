@@ -91,6 +91,7 @@ def cache_key(
     scratchpad: str | None = None,
     system_prompt: dict[str, str] | None = None,
     op_config: dict[str, Any] = {},
+    api_base: str | None = None,
 ) -> str:
     """Generate a unique cache key based on function arguments."""
     key_dict = {
@@ -108,6 +109,8 @@ def cache_key(
             op_config, sort_keys=True, default=_cache_json_default
         ),
     }
+    if api_base:
+        key_dict["api_base"] = api_base.rstrip("/")
     return hashlib.md5(json.dumps(key_dict, sort_keys=True).encode()).hexdigest()
 
 
