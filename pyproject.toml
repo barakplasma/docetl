@@ -116,7 +116,7 @@ paddleocr_pdf_to_string = "docetl.parsing_tools:paddleocr_pdf_to_string"
 # Development dependency groups (from Poetry group.dev)
 [dependency-groups]
 dev = [
-  "pytest>=8.3.2",
+  "pytest>=9.2.0",
   "python-dotenv>=1.0.1",
   "ruff>=0.6.1",
   "mypy>=1.11.1",
