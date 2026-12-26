@@ -81,9 +81,9 @@
     "tailwind-merge": "^2.5.4",
     "tailwindcss-animate": "^1.0.7",
     "uuid": "^11.0.3",
-    "vega": "^5.33.0",
-    "vega-embed": "^6.29.0",
-    "vega-lite": "^5.23.0"
+    "vega": "^6.4.5",
+    "vega-embed": "^8.0.1",
+    "vega-lite": "^6.5.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.13.0",
@@ -101,7 +101,7 @@
     "eslint-plugin-react": "^7.37.2",
     "eslint-plugin-unused-imports": "^4.1.4",
     "globals": "^15.11.0",
-    "postcss": "^8",
+    "postcss": "^8.5.23",
     "tailwind-scrollbar": "^3.1.0",
     "tailwindcss": "^3.4.1",
     "typescript": "^5",
@@ -116,6 +116,8 @@
     "brace-expansion@1": "^1.1.12",
     "brace-expansion": "^2.0.2",
     "protobufjs": "^7.5.5",
-    "tar": "^7.5.19"
+    "tar": "^8.0.2",
+    "postcss": "$postcss",
+    "dompurify": "^3.4.19"
   }
 }
