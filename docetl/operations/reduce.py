@@ -10,7 +10,7 @@ import math
 import random
 import time
 from collections import deque
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 from typing import Any
 
@@ -388,7 +388,6 @@ class ReduceOperation(BaseOperation):
                 executor.submit(process_group, key, group)
                 for key, group in grouped_data
             ]
-            results = []
             total_cost = 0
             for future in rich_as_completed(
                 futures,
@@ -397,10 +396,11 @@ class ReduceOperation(BaseOperation):
                 leave=True,
                 console=self.console,
             ):
-                output, item_cost = future.result()
-                total_cost += item_cost
-                if output is not None:
-                    results.append(output)
+                total_cost += future.result()[1]
+
+        # Keep group order, whichever group finished first.
+        outputs = [future.result()[0] for future in futures]
+        results = [output for output in outputs if output is not None]
 
         if limit_value is not None and len(results) > limit_value:
             results = results[:limit_value]
@@ -725,7 +725,7 @@ class ReduceOperation(BaseOperation):
                     )
 
                 new_fold_results = []
-                for future in as_completed(fold_futures):
+                for future in fold_futures:
                     result, prompt, cost = future.result()
                     total_cost += cost
                     prompts.append(prompt)
@@ -761,7 +761,7 @@ class ReduceOperation(BaseOperation):
                         )
 
                     new_results = []
-                    for future in as_completed(merge_futures):
+                    for future in merge_futures:
                         result, prompt, cost = future.result()
                         total_cost += cost
                         prompts.append(prompt)
@@ -804,7 +804,7 @@ class ReduceOperation(BaseOperation):
                     )
 
                 new_results = []
-                for future in as_completed(merge_futures):
+                for future in merge_futures:
                     result, prompt, cost = future.result()
                     total_cost += cost
                     prompts.append(prompt)

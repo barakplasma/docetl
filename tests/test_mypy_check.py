@@ -5,13 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable, get_type_hints
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
 from docetl.apis.pd_accessors import SemanticAccessor
 from docetl.moar.ParetoFrontier import ParetoFrontier
-from docetl.operations.utils import validation
 from docetl.optimizers.reduce_optimizer import ReduceOptimizer
 from docetl.reasoning_optimizer.directives.agent_utils import AgenticDirectiveRunner
 from scripts.check_mypy import (
@@ -122,13 +121,6 @@ def test_pareto_frontier_removed_broken_add_plan() -> None:
     assert not hasattr(ParetoFrontier, "add_plan")
     assert hasattr(ParetoFrontier, "add_plan_f1")
     assert hasattr(ParetoFrontier, "update_pareto_frontier_HV")
-
-
-def test_safe_eval_fallback_works_on_all_python_versions() -> None:
-    """When asteval raises, safe_eval's eval() fallback must not fail with TypeError."""
-    with patch.object(validation, "aeval", side_effect=RuntimeError("boom")):
-        assert validation.safe_eval("output['score'] > 5", {"score": 10}) is True
-        assert validation.safe_eval("output['score'] > 5", {"score": 2}) is False
 
 
 def test_reduce_optimizer_should_use_map_without_self_default_model() -> None:

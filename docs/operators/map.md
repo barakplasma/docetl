@@ -482,7 +482,7 @@ a map/reduce example with web search, hosted shell, and specialist subagents.
 
 ### Input Truncation
 
-If the input doesn't fit within the token limit, DocETL automatically truncates tokens from the middle of the input data, preserving the beginning and end which often contain more important context. A warning is displayed when truncation occurs.
+If the input doesn't fit within the token limit, DocETL automatically truncates tokens from the middle of the input data, preserving the beginning and end which often contain more important context. A warning is displayed when truncation occurs. Prompts for models whose limit LiteLLM does not know are sent whole.
 
 ### Batching
 

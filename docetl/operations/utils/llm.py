@@ -91,7 +91,11 @@ def truncate_messages(
     if not model_cost_info:
         model_cost_info = model_cost.get(model.split("/")[-1], {})
 
-    model_input_context_length = model_cost_info.get("max_input_tokens", 32768)
+    model_input_context_length = model_cost_info.get("max_input_tokens")
+    if not model_input_context_length:
+        # Unknown limit: let the provider reject a prompt that is too long
+        # rather than silently cutting one that may fit.
+        return messages
 
     total_tokens = sum(count_tokens(json.dumps(msg), model) for msg in messages)
 
