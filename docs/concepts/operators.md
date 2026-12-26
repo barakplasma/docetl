@@ -118,6 +118,8 @@ Example:
 
     When the input data exceeds the token limit of the LLM, DocETL automatically truncates tokens from the middle of the data to make it fit in the prompt. This approach preserves the beginning and end of the input, which often contain crucial context.
 
+    DocETL only does this for models whose limit LiteLLM knows. For any other model, the prompt is sent whole and the provider decides.
+
     A warning is displayed whenever truncation occurs, alerting you to potential loss of information:
 
     ```

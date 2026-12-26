@@ -1,3 +1,4 @@
+import ast
 import functools
 import json
 import re
@@ -11,9 +12,6 @@ from rich import print as rprint
 from rich.prompt import Prompt
 
 from docetl.utils import has_jinja_syntax
-
-aeval = Interpreter()
-
 
 def lookup_field(doc: dict, path: str) -> Any:
     """
@@ -211,16 +209,33 @@ def strict_render(template: Template | str, context: dict[str, Any]) -> str:
         )
 
 
+class _GeneratorToList(ast.NodeTransformer):
+    """asteval has no generator expressions, so any(... for ...) needs a list."""
+
+    def visit_GeneratorExp(self, node: ast.GeneratorExp) -> ast.ListComp:
+        self.generic_visit(node)
+        return ast.ListComp(elt=node.elt, generators=node.generators)
+
+
 def safe_eval(expression: str, output: dict[str, Any]) -> bool:
-    """Safely evaluate an expression with a given output dictionary."""
-    try:
-        aeval.symtable["output"] = output
-        return bool(aeval(expression))
-    except Exception:
-        try:
-            return bool(eval(expression, {}, {"output": output}))
-        except Exception:
-            return False
+    """Evaluate an expression against ``output``. Raises if it cannot be evaluated."""
+    tree = _GeneratorToList().visit(ast.parse(expression.strip()))
+    # One interpreter per call: rows are validated from several threads at once.
+    interpreter = Interpreter()
+    interpreter.symtable["output"] = output
+    return bool(interpreter(ast.unparse(tree), show_errors=False, raise_errors=True))
+
+
+def _split_fields(fields: str) -> list[str]:
+    """Split on the commas that are not inside a nested type."""
+    parts, depth = [""], 0
+    for char in fields:
+        depth += (char in "[{") - (char in "]}")
+        if char == "," and depth == 0:
+            parts.append("")
+        else:
+            parts[-1] += char
+    return parts
 
 
 def convert_val(value: Any, model: str = "gpt-6-luna") -> dict[str, Any]:
@@ -241,8 +256,8 @@ def convert_val(value: Any, model: str = "gpt-6-luna") -> dict[str, Any]:
         raise ValueError("List type must specify its elements, e.g., 'list[str]'")
     elif value.startswith("{") and value.endswith("}"):
         properties = {}
-        for item in value[1:-1].split(","):
-            key, val = item.strip().split(":")
+        for item in _split_fields(value[1:-1]):
+            key, val = item.strip().split(":", 1)
             properties[key.strip()] = convert_val(val.strip(), model)
         result = {
             "type": "object",
