@@ -12,6 +12,7 @@ from __future__ import annotations
 import importlib
 import inspect
 import pkgutil
+import tomllib
 import typing
 from pathlib import Path
 
@@ -24,12 +25,6 @@ from docetl.operations import mapping as OPERATION_MAPPING
 from docetl.operations.base import BaseOperation
 
 def _load_pyproject(pyproject_path: Path) -> dict[str, typing.Any]:
-    try:
-        import tomllib
-    except ModuleNotFoundError:  # Python 3.10
-        import toml
-
-        return toml.loads(pyproject_path.read_text(encoding="utf-8"))
     with pyproject_path.open("rb") as fh:
         return tomllib.load(fh)
 

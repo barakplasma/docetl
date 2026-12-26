@@ -3,7 +3,7 @@ name = "docetl-barakplasma"
 version = "0.3.1"
 description = "ETL with LLM operations."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [
   { name = "Shreya Shankar", email = "shreyashankar@berkeley.edu" }
@@ -42,8 +42,8 @@ dependencies = [
 
 [tool.uv]
 managed = true
-# Security fixes in a transitive dependency. Pillow 13 needs Python 3.11.
-constraint-dependencies = ["pillow>=13.0.0; python_version >= '3.11'"]
+# Security fixes in transitive dependencies.
+constraint-dependencies = ["pillow>=13.0.0", "pymdown-extensions>=11.0.1", "transformers>=5.25.0"]
 
 [project.optional-dependencies]
 parsing = [
