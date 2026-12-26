@@ -83,15 +83,17 @@ class ParallelSearchClient:
             available = await server.list_tools()
             if name not in {tool.name for tool in available}:
                 raise ParallelSearchError(f"Parallel MCP does not expose {name}")
-            result = await server.call_tool(
+            response = await server.call_tool(
                 name, {**arguments, "session_id": self.session_id}
             )
+            # mcp 2.x renamed the Python attributes; the wire names are the same.
+            result = response.model_dump(by_alias=True)
             text = "\n".join(
-                block.text for block in result.content if block.type == "text"
+                block["text"] for block in result["content"] if block["type"] == "text"
             )
-            if result.isError:
+            if result["isError"]:
                 raise ParallelSearchError(text or f"Parallel {name} failed")
-            payload = result.structuredContent
+            payload = result["structuredContent"]
             if payload is None:
                 try:
                     payload = json.loads(text)
