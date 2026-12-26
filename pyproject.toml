@@ -38,6 +38,7 @@ dependencies = [
   "bargain>=0.1.3",
   "modal>=0.64.0",
   "google-auth>=2.49.2",
+  "mcp<2", # 2.x breaks the Parallel Search client
 ]
 
 [tool.uv]
