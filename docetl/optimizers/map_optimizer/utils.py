@@ -73,7 +73,7 @@ def generate_and_validate_prompt(
             operation_class = get_operation(dummy_op_config["type"])
             operation_class(
                 dummy_op_config,
-                config.get("default_model", "gpt-4o-mini"),
+                config.get("default_model", "gpt-6-luna"),
                 max_threads,
                 console,
             )

@@ -68,7 +68,7 @@ def config_yaml(sample_data):
             "datasets": {
                 "long_documents": {"type": "file", "path": long_documents_file.name}
             },
-            "default_model": "gpt-4o-mini",
+            "default_model": "gpt-6-luna",
             "operations": [
                 {
                     "name": "count_words",
@@ -172,7 +172,7 @@ def test_synth_gather(config_yaml):
 
 
 def test_split_map_gather(sample_data, runner):
-    default_model = "gpt-4o-mini"
+    default_model = "gpt-6-luna"
     # Define split operation
     split_config = {
         "name": "split_doc",

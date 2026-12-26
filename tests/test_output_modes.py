@@ -156,7 +156,7 @@ def test_map_operation_complex_schema(output_mode, temp_output_file, temp_datase
                 "path": temp_dataset_file
             }
         },
-        "default_model": "gpt-4o-mini",
+        "default_model": "gpt-6-luna",
         "operations": [
             {
                 "name": "extract_fruits_and_veggies",
@@ -169,7 +169,7 @@ def test_map_operation_complex_schema(output_mode, temp_output_file, temp_datase
                     },
                     "mode": output_mode
                 },
-                "model": "gpt-4o-mini"
+                "model": "gpt-6-luna"
             }
         ],
         "pipeline": {
@@ -234,7 +234,7 @@ def test_reduce_operation_with_folding(output_mode, temp_output_file, temp_datas
                 "path": temp_dataset_file
             }
         },
-        "default_model": "gpt-4o-mini",
+        "default_model": "gpt-6-luna",
         "operations": [
             {
                 "name": "find_duplicate_fruits",
@@ -250,7 +250,7 @@ def test_reduce_operation_with_folding(output_mode, temp_output_file, temp_datas
                     },
                     "mode": output_mode
                 },
-                "model": "gpt-4o-mini"
+                "model": "gpt-6-luna"
             }
         ],
         "pipeline": {

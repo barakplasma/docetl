@@ -9,7 +9,7 @@ load_dotenv()
 
 @pytest.fixture
 def default_model():
-    return "gpt-4o-mini"
+    return "gpt-6-luna"
 
 
 @pytest.fixture

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import json
-from importlib.metadata import version
 from typing import Any
 from urllib.parse import urlsplit
 
+from docetl import __version__
 from docetl.agents import Tool
 
 PARALLEL_MCP_URL = "https://search.parallel.ai/mcp"
@@ -71,7 +71,7 @@ class ParallelSearchClient:
             params={
                 "url": PARALLEL_MCP_URL,
                 "headers": {
-                    "User-Agent": f"DocETL/{version('docetl')} "
+                    "User-Agent": f"DocETL/{__version__} "
                     "(+https://github.com/ucbepic/docetl)"
                 },
                 "timeout": self.timeout,

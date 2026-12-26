@@ -308,7 +308,7 @@ class TestTopKLLMCompare:
             "k": 3,
             "keys": ["title", "content"],
             "query": "Rank by relevance to artificial intelligence and machine learning",
-            "model": "gpt-4o-mini",
+            "model": "gpt-6-luna",
             "bypass_cache": True,
         }
         
@@ -334,7 +334,7 @@ class TestTopKLLMCompare:
             "k": 0.5,  # 50% of documents
             "keys": ["title", "content"],
             "query": "Rank by technical complexity and implementation difficulty",
-            "model": "gpt-4o-mini",
+            "model": "gpt-6-luna",
             "bypass_cache": True,
         }
         
@@ -354,7 +354,7 @@ class TestTopKLLMCompare:
             "k": 2,
             "keys": ["title"],
             "query": "Rank by innovation and cutting-edge technology",
-            "model": "gpt-4o-mini",
+            "model": "gpt-6-luna",
             "batch_size": 3,  # Small batch size for testing
             "bypass_cache": True,
         }
@@ -374,7 +374,7 @@ class TestTopKLLMCompare:
             "k": 2,
             "keys": ["title"],
             "query": "Rank by importance",
-            "model": "gpt-4o-mini",
+            "model": "gpt-6-luna",
             "stratify_key": "category",  # Should raise error
         }
         
@@ -405,7 +405,7 @@ class TestTopKLLMCompare:
             "k": 2,
             "keys": ["title"],
             "query": "Rank by {{ input.criteria }}",  # Jinja template not allowed
-            "model": "gpt-4o-mini",
+            "model": "gpt-6-luna",
         }
         
         with pytest.raises(ValueError, match="cannot contain Jinja templates.*llm_compare"):

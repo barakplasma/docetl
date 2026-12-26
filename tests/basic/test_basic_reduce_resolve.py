@@ -13,7 +13,7 @@ def reduce_config():
         "reduce_key": "group",
         "prompt": "Summarize the following group of values: {{ inputs }} Provide a total and any other relevant statistics.",
         "output": {"schema": {"total": "number", "avg": "number"}},
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
     }
 
 
@@ -120,8 +120,8 @@ def resolve_config():
         "comparison_prompt": "Compare the following two entries and determine if they likely refer to the same person: Person 1: {{ input1 }} Person 2: {{ input2 }} Return true if they likely match, false otherwise.",
         "output": {"schema": {"name": "string", "email": "string"}},
         "embedding_model": "text-embedding-3-small",
-        "comparison_model": "gpt-4o-mini",
-        "resolution_model": "gpt-4o-mini",
+        "comparison_model": "gpt-6-luna",
+        "resolution_model": "gpt-6-luna",
         "resolution_prompt": "Given the following list of similar entries, determine one common name and email. {{ inputs }}",
     }
 
@@ -280,7 +280,7 @@ def test_reduce_persist_intermediates_with_fold_and_merge(
         reduce_op["merge_batch_size"] = 2
 
     config = {
-        "default_model": "gpt-4o-mini",
+        "default_model": "gpt-6-luna",
         "datasets": {
             "items": {
                 "type": "memory",

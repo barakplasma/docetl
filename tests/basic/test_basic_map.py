@@ -15,7 +15,7 @@ def map_config_with_drop_keys():
         "type": "map",
         "prompt": "Analyze the sentiment of the following text: '{{ input.text }}'. Classify it as either positive, negative, or neutral.",
         "output": {"schema": {"sentiment": "string"}},
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
         "drop_keys": ["to_be_dropped"],
     }
 
@@ -26,7 +26,7 @@ def map_config_with_drop_keys_no_prompt():
         "name": "drop_keys_only",
         "type": "map",
         "drop_keys": ["to_be_dropped"],
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
     }
 
 
@@ -58,7 +58,7 @@ def map_config_with_tools():
         "name": "word_count",
         "prompt": "Count the number of words in the following text: '{{ input.text }}'",
         "output": {"schema": {"word_count": "integer"}},
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
         "tools": [
             {
                 "required": True,
@@ -229,7 +229,7 @@ def test_map_operation_with_large_max_batch_size(
 
 def test_map_operation_rejects_legacy_tools(map_config_with_tools, runner):
     with pytest.raises(ValueError, match="legacy 'tools'.*removed"):
-        MapOperation(runner, map_config_with_tools, "gpt-4o-mini", 4)
+        MapOperation(runner, map_config_with_tools, "gpt-6-luna", 4)
 
 
 @pytest.fixture
@@ -239,7 +239,7 @@ def simple_map_config():
         "type": "map",
         "prompt": "Analyze the sentiment of the following text: '{{ input.text }}'. Classify it as either positive, negative, or neutral.",
         "output": {"schema": {"sentiment": "string"}},
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
     }
 
 
@@ -273,7 +273,7 @@ def simple_sample_data():
 #         "bypass_cache": True,
 #     }
 
-#     operation = MapOperation(runner, map_config_with_timeout, "gpt-4o-mini", 4)
+#     operation = MapOperation(runner, map_config_with_timeout, "gpt-6-luna", 4)
 
 #     # Execute the operation and expect empty results
 #     results, cost = operation.execute(simple_sample_data)
@@ -291,7 +291,7 @@ def test_map_operation_with_gleaning(simple_map_config, map_sample_data, runner)
         "bypass_cache": True,
     }
 
-    operation = MapOperation(runner, map_config_with_gleaning, "gpt-4o-mini", 4)
+    operation = MapOperation(runner, map_config_with_gleaning, "gpt-6-luna", 4)
 
     # Execute the operation
     results, cost = operation.execute(map_sample_data)
@@ -315,7 +315,7 @@ def test_map_with_enum_output(simple_map_config, map_sample_data, runner):
         "bypass_cache": True,
     }
 
-    operation = MapOperation(runner, map_config_with_enum_output, "gpt-4o-mini", 4)
+    operation = MapOperation(runner, map_config_with_enum_output, "gpt-6-luna", 4)
     results, cost = operation.execute(map_sample_data)
 
     assert len(results) == len(map_sample_data)
@@ -334,7 +334,7 @@ def test_map_with_enum_output(simple_map_config, map_sample_data, runner):
 
     # Try list of enum types
     map_config_with_enum_output["output"] = {"schema": {"possible_sentiments": "list[enum[positive, negative, neutral]]"}}
-    operation = MapOperation(runner, map_config_with_enum_output, "gpt-4o-mini", 4)
+    operation = MapOperation(runner, map_config_with_enum_output, "gpt-6-luna", 4)
     results, cost = operation.execute(map_sample_data)
     assert cost > 0
 
@@ -365,7 +365,7 @@ For each text, provide a sentiment analysis in the following format:
         "num_retries_on_validate_failure": 1,
     }
 
-    operation = MapOperation(runner, map_config_with_batch, "gpt-4o-mini", 4)
+    operation = MapOperation(runner, map_config_with_batch, "gpt-6-luna", 4)
 
     # Execute the operation
     results, cost = operation.execute(map_sample_data)
@@ -401,7 +401,7 @@ For each text, provide a sentiment analysis in the following format:
         "num_retries_on_validate_failure": 1,
     }
 
-    operation = MapOperation(runner, map_config_with_large_batch, "gpt-4o-mini", 64)
+    operation = MapOperation(runner, map_config_with_large_batch, "gpt-6-luna", 64)
 
     # Execute the operation with the larger dataset
     results, cost = operation.execute(map_sample_data_with_extra_keys * 4)
@@ -428,7 +428,7 @@ def test_map_operation_with_max_tokens(simple_map_config, map_sample_data, runne
         "bypass_cache": True
     }
 
-    operation = MapOperation(runner, map_config_with_max_tokens, "gpt-4o-mini", 4)
+    operation = MapOperation(runner, map_config_with_max_tokens, "gpt-6-luna", 4)
 
     # Execute the operation
     results, cost = operation.execute(map_sample_data)
@@ -457,7 +457,7 @@ def test_map_operation_with_verbose(simple_map_config, map_sample_data, runner):
         "bypass_cache": True
     }
 
-    operation = MapOperation(runner, map_config_with_verbose, "gpt-4o-mini", 4)
+    operation = MapOperation(runner, map_config_with_verbose, "gpt-6-luna", 4)
 
     # Execute the operation
     results, cost = operation.execute(map_sample_data)
@@ -542,7 +542,7 @@ def test_map_operation_with_calibration(simple_map_config, map_sample_data, runn
         "bypass_cache": True
     }
 
-    operation = MapOperation(runner, map_config_with_calibration, "gpt-4o-mini", 4)
+    operation = MapOperation(runner, map_config_with_calibration, "gpt-6-luna", 4)
     
     # Execute the operation with calibration
     results, cost = operation.execute(map_sample_data)
@@ -575,7 +575,7 @@ def test_map_operation_calibration_with_larger_sample(simple_map_config, map_sam
         "bypass_cache": True
     }
 
-    operation = MapOperation(runner, map_config_with_calibration, "gpt-4o-mini", 4)
+    operation = MapOperation(runner, map_config_with_calibration, "gpt-6-luna", 4)
     
     # Execute the operation with calibration on larger dataset
     results, cost = operation.execute(map_sample_data_large)
@@ -619,7 +619,7 @@ def test_map_type_validation_int_answer(runner):
         "type": "map",
         "prompt": "{{ input.doc }}. Return the answer as 'hi'.",
         "output": {"schema": {"answer": "bool"}},
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
         "bypass_cache": True,
         "num_retries_on_validate_failure": 1,
     }
@@ -627,7 +627,7 @@ def test_map_type_validation_int_answer(runner):
     # Create small docs that don't influence the prompt
     input_data = [{"doc": "hi"} for i in range(8)]
 
-    operation = MapOperation(runner, map_config, "gpt-4o-mini", 4)
+    operation = MapOperation(runner, map_config, "gpt-6-luna", 4)
     results, cost = operation.execute(input_data)
 
     # We likely triggered type validation failures, so no results should be accepted

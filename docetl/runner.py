@@ -221,7 +221,7 @@ class DSLRunner:
         else:
             self.pipeline = PipelineCls.from_dict(cfg)
         self._raw_ops_list = self.config.get("operations", [])
-        self.default_model = self.config.get("default_model", "gpt-4o-mini")
+        self.default_model = self.config.get("default_model", "gpt-6-luna")
 
     def reload(self, config: "dict | PipelineType") -> None:
         """Replace the pipeline config and rebuild all derived state.
@@ -632,7 +632,7 @@ class DSLRunner:
             "rewrite_agent_model", opt_cfg.get("rewrite_agent_model", "gpt-5.1")
         )
         kwargs.setdefault(
-            "judge_agent_model", opt_cfg.get("judge_agent_model", "gpt-4o-mini")
+            "judge_agent_model", opt_cfg.get("judge_agent_model", "gpt-6-luna")
         )
         return kwargs
 

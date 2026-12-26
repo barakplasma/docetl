@@ -189,7 +189,7 @@ def test_semantic_map(sample_df):
     result = sample_df.semantic.map(
         prompt="Extract key entities from: {{input.text}}",
         output={"schema": {"entities": "list[str]", "main_topic": "str"}},
-        model="gpt-4o-mini"
+        model="gpt-6-luna"
     )
     
     assert isinstance(result, pd.DataFrame)
@@ -203,7 +203,7 @@ def test_semantic_filter(sample_df):
     """Test semantic filter operation."""
     result = sample_df.semantic.filter(
         prompt="Determine if this text is about technology: {{input.text}}",
-        model="gpt-4o-mini"
+        model="gpt-6-luna"
     )
     
     assert isinstance(result, pd.DataFrame)
@@ -312,7 +312,7 @@ def test_cost_tracking(sample_df):
     result1 = sample_df.semantic.map(
         prompt="Count words in: {{input.text}}",
         output={"schema": {"word_count": "int"}},
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
         bypass_cache=True
     )
     map_cost = result1.semantic.total_cost
@@ -321,7 +321,7 @@ def test_cost_tracking(sample_df):
     # Chained operation should accumulate cost
     result2 = result1.semantic.filter(
         prompt="Is this about technology? {{input.text}}",
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
         bypass_cache=True
     )
     assert result2.semantic.total_cost > map_cost
@@ -331,8 +331,8 @@ def test_config_setting():
     import docetl
     old = docetl.default_model
     try:
-        docetl.default_model = "gpt-4o-mini"
-        assert docetl.default_model == "gpt-4o-mini"
+        docetl.default_model = "gpt-6-luna"
+        assert docetl.default_model == "gpt-6-luna"
         docetl.default_model = "gpt-4o"
         assert docetl.default_model == "gpt-4o"
     finally:
@@ -781,7 +781,7 @@ def test_semantic_map_structured_output(sample_df):
             "schema": {"topic": "str", "entities": "list[str]", "word_count": "int"},
             "mode": "structured_output"
         },
-        model="gpt-4o-mini"
+        model="gpt-6-luna"
     )
     
     assert isinstance(result, pd.DataFrame)
@@ -802,7 +802,7 @@ def test_semantic_map_invalid_output_mode(sample_df):
     result = small_df.semantic.map(
         prompt="Extract the main topic from: {{input.text}}",
         output={"schema": {"topic": "str"}, "mode": "tools"},
-        model="gpt-4o-mini"
+        model="gpt-6-luna"
     )
     assert "topic" in result.columns
 
@@ -816,14 +816,14 @@ def test_semantic_map_structured_output_vs_tools(sample_df):
     result_tools = small_df.semantic.map(
         prompt="Extract the main topic from: {{input.text}}",
         output={"schema": {"topic": "str"}, "mode": "tools"},
-        model="gpt-4o-mini"
+        model="gpt-6-luna"
     )
     
     # Test with structured output mode
     result_structured = small_df.semantic.map(
         prompt="Extract the main topic from: {{input.text}}",
         output={"schema": {"topic": "str"}, "mode": "structured_output"},
-        model="gpt-4o-mini"
+        model="gpt-6-luna"
     )
     
     # Both should have the same structure
@@ -845,14 +845,14 @@ def test_semantic_map_backward_compatibility(sample_df):
     result_old = small_df.semantic.map(
         prompt="Extract the main topic from: {{input.text}}",
         output_schema={"topic": "str"},
-        model="gpt-4o-mini"
+        model="gpt-6-luna"
     )
     
     # Test with new API
     result_new = small_df.semantic.map(
         prompt="Extract the main topic from: {{input.text}}",
         output={"schema": {"topic": "str"}},
-        model="gpt-4o-mini"
+        model="gpt-6-luna"
     )
     
     # Both should have the same structure
@@ -874,7 +874,7 @@ def test_semantic_map_parameter_validation(sample_df):
     result = small_df.semantic.map(
         prompt="Extract the main topic from: {{input.text}}",
         output_schema={"topic": "str"},
-        model="gpt-4o-mini"
+        model="gpt-6-luna"
     )
     assert "topic" in result.columns
 

@@ -381,7 +381,7 @@ def test_gptpdf_to_string():
 
     result = parsing_tools.gptpdf_to_string.__wrapped__(
         input_path=input_pdf,
-        gpt_model="gpt-4o-mini",
+        gpt_model="gpt-6-luna",
         api_key=os.environ["OPENAI_API_KEY"],
         base_url="https://api.openai.com/v1",
         verbose=False,

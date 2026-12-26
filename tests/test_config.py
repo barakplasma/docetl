@@ -7,7 +7,7 @@ import yaml
 
 # Sample configuration for the test
 SAMPLE_CONFIG = """
-default_model: "gpt-4o-mini"
+default_model: "gpt-6-luna"
 
 operations:
   - name: map_operation
@@ -18,7 +18,7 @@ operations:
     output:
       schema:
         sentiment: string
-    model: "gpt-4o-mini"
+    model: "gpt-6-luna"
 
   - name: filter_operation
     type: filter
@@ -28,7 +28,7 @@ operations:
     output:
       schema:
         keep: boolean
-    model: "gpt-4o-mini"
+    model: "gpt-6-luna"
 
 datasets:
   sample_dataset:

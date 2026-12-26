@@ -36,7 +36,7 @@ def config_yaml(synthetic_fruits_data):
             "datasets": {
                 "fruits": {"type": "file", "path": fruits_file.name}
             },
-            "default_model": "gpt-4o-mini",
+            "default_model": "gpt-6-luna",
             "operations": [
                 {
                     "name": "gen_stories",

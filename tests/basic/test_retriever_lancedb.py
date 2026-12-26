@@ -15,7 +15,7 @@ def test_lancedb_retriever_fts_only(tmp_path):
     ]
 
     config = {
-        "default_model": "gpt-4o-mini",
+        "default_model": "gpt-6-luna",
         "datasets": {
             "kb": {
                 "type": "memory",
@@ -63,7 +63,7 @@ def test_lancedb_retriever_embedding_only(tmp_path):
     ]
 
     config = {
-        "default_model": "gpt-4o-mini",
+        "default_model": "gpt-6-luna",
         "datasets": {
             "kb": {
                 "type": "memory",
@@ -111,7 +111,7 @@ def test_lancedb_retriever_hybrid(tmp_path):
     ]
 
     config = {
-        "default_model": "gpt-4o-mini",
+        "default_model": "gpt-6-luna",
         "datasets": {
             "kb": {
                 "type": "memory",
@@ -161,7 +161,7 @@ def test_lancedb_retriever_different_contexts_per_query(tmp_path):
     ]
 
     config = {
-        "default_model": "gpt-4o-mini",
+        "default_model": "gpt-6-luna",
         "datasets": {
             "kb": {
                 "type": "memory",
@@ -252,7 +252,7 @@ def test_map_operation_includes_retrieved_context_in_output(tmp_path):
     ]
 
     config = {
-        "default_model": "gpt-4o-mini",
+        "default_model": "gpt-6-luna",
         "datasets": {
             "kb": {"type": "memory", "path": kb},
             "symptoms": {"type": "memory", "path": input_data},
@@ -409,7 +409,7 @@ def test_reduce_passes_retrieval_context_to_every_llm_call(
         reduce_op["merge_batch_size"] = 2
 
     config = {
-        "default_model": "gpt-4o-mini",
+        "default_model": "gpt-6-luna",
         "datasets": {
             "kb": {
                 "type": "memory",

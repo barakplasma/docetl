@@ -47,7 +47,7 @@ def cascade_cache(monkeypatch):
 
 @pytest.fixture
 def default_model():
-    return "gpt-4o-mini"
+    return "gpt-6-luna"
 
 
 @pytest.fixture
@@ -59,7 +59,7 @@ def max_threads():
 def runner():
     return DSLRunner(
         {
-            "default_model": "gpt-4o-mini",
+            "default_model": "gpt-6-luna",
             "operations": [],
             "pipeline": {"steps": [], "output": {"path": "/tmp/testingdocetl.json"}},
         },
@@ -117,7 +117,7 @@ def map_config():
         "type": "map",
         "prompt": "Analyze the sentiment of the following text: '{{ input.text }}'. Classify it as either positive, negative, or neutral.",
         "output": {"schema": {"sentiment": "string"}},
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
     }
 
 
@@ -128,7 +128,7 @@ def map_config_with_batching():
         "type": "map",
         "prompt": "Analyze the sentiment of the following text: '{{ input.text }}'. Classify it as either positive, negative, or neutral.",
         "output": {"schema": {"sentiment": "string"}},
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
         "batch_size": 2,  # Specify batch size for testing
     }
 
@@ -143,13 +143,13 @@ def parallel_map_config():
                 "name": "sentiment",
                 "prompt": "Analyze the sentiment of the following text: '{{ input.text }}'. Classify it as either positive, negative, or neutral.",
                 "output_keys": ["sentiment"],
-                "model": "gpt-4o-mini",
+                "model": "gpt-6-luna",
             },
             {
                 "name": "word_count",
                 "prompt": "Count the number of words in the following text: '{{ input.text }}'. Return the count as an integer.",
                 "output_keys": ["word_count"],
-                "model": "gpt-4o-mini",
+                "model": "gpt-6-luna",
             },
         ],
         "output": {"schema": {"sentiment": "string", "word_count": "integer"}},
@@ -157,3 +157,49 @@ def parallel_map_config():
 
 
 
+
+
+# =============================================================================
+# LIVE-ONLY TESTS
+# =============================================================================
+
+# Tests that aimock cannot replay from tests/fixtures/aimock/recorded: it keeps
+# one vector per embedding batch and reports no embedding usage, and some of
+# these build prompts from random samples. CI runs them live on manual runs.
+LIVE_ONLY = {
+    "test_cluster_operation",
+    "test_context_preservation_in_agg",
+    "test_fuzzy_agg_with_context",
+    "test_lancedb_retriever_embedding_only",
+    "test_lancedb_retriever_hybrid",
+    "test_optimize_map_operation",
+    "test_pipeline_optimization",
+    "test_resolve_execution",
+    "test_resolve_operation",
+    "test_sample_operation_with_outliers",
+    "test_sample_operation_with_outliers_and_center",
+    "test_semantic_agg_fuzzy_auto",
+    "test_semantic_agg_fuzzy_custom",
+    "test_semantic_merge",
+    "test_top_embedding_basic",
+    "test_top_embedding_float_samples",
+    "test_top_embedding_with_stratification",
+    "test_top_embedding_with_template",
+    "test_topk_embedding_basic",
+    "test_topk_embedding_percentage",
+    "test_topk_embedding_with_custom_model",
+    "test_topk_embedding_with_stratification",
+    "test_topk_llm_compare_basic",
+    "test_topk_llm_compare_percentage",
+    "test_topk_llm_compare_with_batch_size",
+}
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "live_only: needs the real OpenAI API")
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if item.name in LIVE_ONLY:
+            item.add_marker(pytest.mark.live_only)

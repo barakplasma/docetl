@@ -97,7 +97,7 @@ class FastDecomposer:
             self.config = yaml.safe_load(f)
 
         self.operators = self.config.get("operations", [])
-        self.default_model = self.config.get("default_model", "gpt-4o-mini")
+        self.default_model = self.config.get("default_model", "gpt-6-luna")
         self.intermediate_dir = (
             self.config.get("pipeline", {}).get("output", {}).get("intermediate_dir")
         )

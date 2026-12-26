@@ -45,7 +45,7 @@ from types import SimpleNamespace
 from docetl.operations.sample import SampleOperation
 
 data, config = json.load(sys.stdin)
-operation = SampleOperation(SimpleNamespace(config={}), config, "gpt-4o-mini", 1)
+operation = SampleOperation(SimpleNamespace(config={}), config, "gpt-6-luna", 1)
 json.dump(operation.execute(data), sys.stdout)
 """,
         ],
@@ -83,7 +83,7 @@ def test_stratified_first_preserves_existing_selection(samples):
             "samples": samples,
             "stratify_key": "group",
         },
-        "gpt-4o-mini",
+        "gpt-6-luna",
         1,
     )
 

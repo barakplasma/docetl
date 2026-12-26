@@ -33,7 +33,7 @@ def operation(runner, **options):
             "peripheral_chunks": PERIPHERAL,
             **options,
         },
-        "gpt-4o-mini",
+        "gpt-6-luna",
         1,
     )
 
