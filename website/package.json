@@ -15,7 +15,7 @@
     "@cyntler/react-doc-viewer": "^1.17.0",
     "@hookform/resolvers": "^3.9.0",
     "@monaco-editor/react": "^4.6.0",
-    "@next/third-parties": "^14.2.11",
+    "@next/third-parties": "^15.5.31",
     "@radix-ui/react-accordion": "^1.2.0",
     "@radix-ui/react-alert-dialog": "^1.1.2",
     "@radix-ui/react-checkbox": "^1.1.2",
@@ -65,7 +65,7 @@
     "lucide-react": "^0.441.0",
     "lz-string": "^1.5.0",
     "modal": "^0.5.2",
-    "next": "14.2.32",
+    "next": "15.5.31",
     "re-resizable": "^6.10.0",
     "react": "^18",
     "react-beautiful-dnd": "^13.1.1",
@@ -97,7 +97,7 @@
     "@types/react-window": "^1.8.8",
     "@types/uuid": "^10.0.0",
     "eslint": "^8.57.1",
-    "eslint-config-next": "14.2.32",
+    "eslint-config-next": "15.5.31",
     "eslint-plugin-react": "^7.37.2",
     "eslint-plugin-unused-imports": "^4.1.4",
     "globals": "^15.11.0",
@@ -111,9 +111,11 @@
     "@supabase/auth-js": "^2.71.1",
     "@babel/helpers": "^7.26.10",
     "@babel/runtime": "^7.26.10",
-    "cross-spawn": "^7.0.5",
+    "cross-spawn": "^7.1.0",
     "form-data": "^4.0.4",
     "brace-expansion@1": "^1.1.12",
-    "brace-expansion": "^2.0.2"
+    "brace-expansion": "^2.0.2",
+    "protobufjs": "^7.5.5",
+    "tar": "^7.5.19"
   }
 }

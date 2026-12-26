@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useParams } from "next/navigation";
 import React, { useEffect, useState, useRef, Suspense } from "react";
 import {
   Scroll,
@@ -829,8 +830,8 @@ const WebSocketWrapper: React.FC<{ children: React.ReactNode; workspaceId: strin
   );
 };
 
-const WorkspacePage: React.FC<{ params: { workspaceId: string } }> = ({ params }) => {
-  const { workspaceId } = params;
+const WorkspacePage: React.FC = () => {
+  const { workspaceId } = useParams<{ workspaceId: string }>();
   return (
     <ThemeProvider>
       <PipelineProvider workspaceId={workspaceId}>

@@ -1,24 +1,10 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
-import dynamic from "next/dynamic";
+import { RfiResponseExplorer } from "@/components/showcase/client-explorers";
 import { Info, Download, FileJson, Loader2, ArrowLeft, Scroll } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-
-// Simplify the dynamic import completely
-const RfiResponseExplorer = dynamic(
-  () => import("@/components/showcase/rfi-response-explorer"),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex items-center justify-center p-8 text-gray-600">
-        <Loader2 className="h-6 w-6 animate-spin mr-2" />
-        Loading Data Explorer...
-      </div>
-    ),
-  }
-);
 
 export const metadata: Metadata = {
   title: "AI Policy RFI Response Analysis | DocETL",

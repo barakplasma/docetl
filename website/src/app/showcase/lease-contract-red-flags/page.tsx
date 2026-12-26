@@ -1,22 +1,10 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
-import dynamic from "next/dynamic";
+import { LeaseContractExplorer } from "@/components/showcase/client-explorers";
 import { Info, Download, FileJson, Loader2, ArrowLeft, Scroll, ExternalLink } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-
-const LeaseContractExplorer = dynamic(
-  () => import("@/components/showcase/lease-contract-explorer"),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex items-center justify-center p-8 text-gray-600">
-        <Loader2 className="h-6 w-6 animate-spin mr-2" /> Loading Explorer...
-      </div>
-    ),
-  }
-);
 
 export const metadata: Metadata = {
   title: "AI-Powered Lease Contract Red-Flag Analysis | DocETL",
