@@ -30,7 +30,7 @@ RUN touch README.md && \
     uv pip install --python .venv/bin/python --no-deps -e .
 
 # Build stage for Node.js dependencies
-FROM node:22-alpine AS node-builder
+FROM node:26-alpine AS node-builder
 
 WORKDIR /app/website
 
