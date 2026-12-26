@@ -72,6 +72,7 @@ jobs:
             tests/test_immutability.py
             tests/test_map_calibration_config.py
             tests/test_mypy_check.py
+            tests/test_parallel_search.py
           )
           # The decision-model suite is introduced separately in PR #538.
           if [ -f tests/test_decision_models.py ]; then
