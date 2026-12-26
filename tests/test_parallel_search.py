@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import importlib
 import json
 from collections import defaultdict
+from importlib.metadata import version
 from types import SimpleNamespace
 
-import httpx
 import pytest
 from agents import Model, ModelResponse, Usage
 from openai.types.responses import (
@@ -25,6 +26,11 @@ from docetl.operations.utils.parallel_search import (
     ParallelSearchClient,
 )
 
+# mcp 2.x replaced httpx with httpx2.
+httpx = importlib.import_module(
+    "httpx" if version("mcp").startswith("1.") else "httpx2"
+)
+
 
 @pytest.fixture
 def mcp_transport(monkeypatch):
@@ -38,7 +44,7 @@ def mcp_transport(monkeypatch):
         message = json.loads(request.content)
         requests.append((request, message))
         method = message["method"]
-        if method == "notifications/initialized":
+        if method.startswith("notifications/"):
             return httpx.Response(202)
         if method == "initialize":
             result = {
@@ -86,6 +92,12 @@ def mcp_transport(monkeypatch):
             }
             if state["malformed"]:
                 result["content"][0]["text"] = "not JSON"
+        elif method == "server/discover":
+            # mcp 2.x probes for this, then falls back to "initialize".
+            error = {"code": -32601, "message": "Method not found"}
+            return httpx.Response(
+                200, json={"jsonrpc": "2.0", "id": message["id"], "error": error}
+            )
         else:
             raise AssertionError(method)
         return httpx.Response(
@@ -264,7 +276,7 @@ def test_timeout_and_cancellation_close_transport(mcp_transport):
 
     async def run():
         client = ParallelSearchClient(session_id="timeout-test", timeout=0.1)
-        with pytest.raises(TimeoutError):
+        with pytest.raises(asyncio.TimeoutError):
             await client.search("test", ["test"])
         assert state["cancelled"]
         state["cancelled"] = False
