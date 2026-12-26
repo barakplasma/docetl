@@ -44,7 +44,7 @@ def mcp_transport(monkeypatch):
         message = json.loads(request.content)
         requests.append((request, message))
         method = message["method"]
-        if method == "notifications/initialized":
+        if method.startswith("notifications/"):
             return httpx.Response(202)
         if method == "initialize":
             result = {
@@ -276,7 +276,7 @@ def test_timeout_and_cancellation_close_transport(mcp_transport):
 
     async def run():
         client = ParallelSearchClient(session_id="timeout-test", timeout=0.1)
-        with pytest.raises(TimeoutError):
+        with pytest.raises(asyncio.TimeoutError):
             await client.search("test", ["test"])
         assert state["cancelled"]
         state["cancelled"] = False
