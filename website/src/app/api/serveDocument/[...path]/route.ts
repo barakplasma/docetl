@@ -9,11 +9,11 @@ const FASTAPI_URL = `${
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { path: string[] } }
+  { params }: { params: Promise<{ path: string[] }> }
 ) {
   try {
     // Join the path segments and decode any URL encoding
-    const filePath = decodeURIComponent(params.path.join("/"));
+    const filePath = decodeURIComponent((await params).path.join("/"));
 
     // Forward the request to FastAPI's serve-document endpoint
     const response = await fetch(
