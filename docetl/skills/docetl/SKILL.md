@@ -501,7 +501,7 @@ Applies a generative LLM transformation to each document independently.
 - `limit`: Stop after producing N outputs
 - `drop_keys`: Remove specified keys from output rows
 - `pdf_url_key`: Pass PDF URLs/paths directly to vision-capable models
-- `batch_prompt` / `max_batch_size`: Process multiple rows per LLM call
+- `batch_prompt` / `max_batch_size`: Process multiple rows per LLM call (not the same as a [batch job](#4-batch-jobs-execution))
 
 Also available: `parallel_map` (run multiple independent prompts per row in parallel) and `extract` (extract verbatim spans/quotes from documents).
 
@@ -609,7 +609,7 @@ frame = frame.filter(
 
 Aggregates documents by a key using an LLM.
 
-**Always include `fold_prompt` and `fold_batch_size`** for reduce operations. This handles cases where a group is too large to fit in context.
+**Include `fold_prompt` and `fold_batch_size`** for reduce operations. This handles cases where a group is too large to fit in context. The one exception is a reduce that runs as a [batch job](#4-batch-jobs-execution), which rejects both.
 
 ```yaml
 - name: summarize_by_category
@@ -927,6 +927,7 @@ For detailed parameters, advanced features, and more examples, read the repo doc
 - **Operations**: `docs/operators/` (`decide.md`, `map.md`, `reduce.md`, `filter.md`, `resolve.md`, `equijoin.md`, `split.md`, `gather.md`, `sample.md`, `unnest.md`, `code.md`, `extract.md`, `cluster.md`)
 - **Python API**: `docs/api-reference/python.md`
 - **Concepts**: `docs/concepts/` (`pipelines.md`, `operators.md`, `schemas.md`)
+- **Batch jobs**: `docs/execution/batch.md`
 - **Optimization**: `docs/optimization/` (`cascades.md`, `plan-rewrites.md`, `moar.md`, `fallback-models.md`)
 - **MOAR extensibility**: `docs/developer-reference/moar-extensibility.md`
 - **Examples**: `docs/examples/` (including `tool-equipped-research-agents.md`)
@@ -1006,7 +1007,7 @@ print(json.dumps(data[0], indent=2))
 ### Full Run
 Once test results look good:
 1. Remove the `sample` parameter from the pipeline
-2. Ask user for permission (estimate cost based on test run)
+2. Ask user for permission (estimate cost based on test run). If the job is large and not urgent, also offer a [batch job](#4-batch-jobs-execution)
 3. Run full pipeline
 4. **Show final results** - distributions, key insights, trends
 
@@ -1017,7 +1018,7 @@ Check intermediate results in the `intermediate_dir` folder to debug each step.
 
 ## Step 8: Optimization
 
-DocETL provides three complementary optimization layers:
+DocETL provides four complementary optimization layers:
 
 ### 1. Automatic Plan Rewrites (On by Default)
 
@@ -1090,6 +1091,56 @@ print(optimized.search_results.to_df())  # Pareto frontier
 ```
 
 Set `DOCETL_MOAR_PLAN_SUMMARY=1` to include the typed logical plan summary in MOAR's rewrite agent context. See `docs/developer-reference/moar-extensibility.md` for adding custom MOAR rewrite directives.
+
+### 4. Batch Jobs (`execution:`)
+
+`execution: {mode: batch}` sends one request per row (or per reduce group) as a single provider job. On OpenAI this costs **50% less**, but a job can take **up to 24 hours**. Prompts and outputs stay the same.
+
+**Suggest a batch job when all of these are true:**
+- The prompt already works on a sample. Never iterate on prompts in batch mode.
+- Nobody needs the results today.
+- Half of the estimated cost is worth the wait. Take the estimate from the test run and tell the user both numbers, e.g. "about $40 now, or about $20 within 24 hours per step".
+- The step is a `map`, `filter` or `reduce` that makes one independent LLM call per row or group.
+
+It also helps when a large run keeps hitting rate limits, because OpenAI counts batch jobs against a separate limit.
+
+**Stay with normal calls when:**
+- The user is waiting, still testing, or the run costs only a few dollars.
+- Many LLM steps depend on each other. Each step is its own job, so three steps can take three waits. Batch only the most expensive step, or combine steps first.
+- `validate` rejects many rows. Each retry round is another job to wait for (2 rounds by default).
+- The step uses something batch mode rejects: `agent`, `gleaning`, `calibrate`, `cascade`, a decision model, `batch_prompt`, `pdf_url_key`, `limit` on a filter, or `fold_prompt`/`merge_prompt` on a reduce. Drop `fold_prompt` only if every group fits in the model's context.
+- The provider has no batch support. Supported: `openai`, `azure`, `vertex_ai`, `bedrock`, `hosted_vllm`. For other providers' prices, check their documentation; the 50% is OpenAI's.
+
+If a decision model or a cascade can do the step, try that first. It is often cheaper and has no wait.
+
+```yaml
+- name: extract_facts
+  type: map
+  model: openai/gpt-6-luna
+  litellm_completion_kwargs:
+    reasoning_effort: none      # required for gpt-6-luna in batch mode, or every row fails
+  prompt: "Extract facts from {{ input.text }}"
+  output:
+    schema:
+      facts: list[str]
+  skip_on_error: true
+  execution:
+    mode: batch
+    backend: litellm
+    provider: openai
+```
+
+**How to run it:**
+1. Test on a sample with normal calls. Those results are cached and reused, so the batch job does not pay for the same rows again.
+2. Submit a small batch job first, to check the provider, model and key. Use a slightly larger `sample` than in step 1: cached rows are not submitted, so the same sample would send nothing.
+3. Remove `sample`, switch to `mode: batch`, and start the run in the background. `docetl run` waits until the job is done.
+4. If the run stops, run the same pipeline again. It picks up the submitted job, and after a failure it resends only the rows that are missing. Do not delete `.docetl/batches/` while a job is open.
+
+If there is a deadline, add `deadline_seconds: 5400` and `fallback: {mode: direct, concurrency: 50}`. When time runs out, DocETL finishes with normal calls. The batch job may still be charged, so the fallback can cost more than going direct.
+
+With your own GPUs, `backend: vllm` runs the same requests offline with `vllm run-batch`. There is no discount, but the GPU is only needed while the job runs.
+
+Batch jobs are different from `batch_prompt`, which puts several rows into one prompt. That gives quick answers with fewer calls, but rows can affect each other. Details: `docs/execution/batch.md`.
 
 ## Output Schemas
 
@@ -1222,6 +1273,7 @@ For `resolve` (`comparison_prompt`), use `input1` and `input2`. For `equijoin` (
 - Replace generative classification/filtering/scoring `map`/`filter` steps with a **decision model** (`decide` or decision-model `filter`/`resolve`/`equijoin`)
 - Add a **BARGAIN `cascade:`** on `filter`/`resolve`/`equijoin` (e.g., `typesafe/jev-latest` or `text-embedding-3-small` proxy → frontier LLM oracle)
 - Use `gpt-6-luna` for high-volume extraction and synthesis
+- Run large, non-urgent `map`/`filter`/`reduce` steps as [batch jobs](#4-batch-jobs-execution)
 - Add `sample: 10` (or `frame.show(max=10)`) to test on a subset first
 - Check `frame.explain(optimized=True)` to verify `selection_pushdown` is pushing filters ahead of expensive ops
 - Run MOAR optimizer (`docetl build pipeline.yaml`) to find cost-efficient rewrites
