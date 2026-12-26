@@ -273,7 +273,7 @@ class RuntimeBlockingOptimizer:
             return
 
         hist, bin_edges = np.histogram(flat_similarities, bins=20)
-        max_bar_width, max_count = 40, max(hist) if max(hist) > 0 else 1
+        max_bar_width, max_count = 40, int(hist.max()) or 1
         normalized_hist = [int(count / max_count * max_bar_width) for count in hist]
 
         # Create a dictionary to store true labels
