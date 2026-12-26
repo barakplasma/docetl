@@ -14,13 +14,13 @@ jobs:
   create-or-update-pr:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Check for existing PR
         id: check_pr
-        uses: actions/github-script@v6
+        uses: actions/github-script@v9
         with:
           github-token: ${{secrets.GITHUB_TOKEN}}
           script: |
@@ -45,7 +45,7 @@ jobs:
 
       - name: Update Pull Request
         if: steps.check_pr.outputs.result == 'true'
-        uses: actions/github-script@v6
+        uses: actions/github-script@v9
         with:
           github-token: ${{secrets.GITHUB_TOKEN}}
           script: |
