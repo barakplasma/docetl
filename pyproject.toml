@@ -1,6 +1,6 @@
 [project]
 name = "docetl-barakplasma"
-version = "0.3.0.post1"
+version = "0.3.1"
 description = "ETL with LLM operations."
 readme = "README.md"
 requires-python = ">=3.10"
