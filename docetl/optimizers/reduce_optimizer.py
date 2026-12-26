@@ -64,7 +64,7 @@ class ReduceOptimizer:
         self, op_config: dict[str, Any], input_data: list[dict[str, Any]]
     ) -> str:
         # Check if we're running out of token limits for the reduce prompt
-        model = op_config.get("model", self.config.get("default_model", "gpt-4o-mini"))
+        model = op_config.get("model", self.config.get("default_model", "gpt-6-luna"))
         model_input_context_length = model_cost.get(model, {}).get(
             "max_input_tokens", 4096
         )
@@ -284,7 +284,7 @@ class ReduceOptimizer:
         messages = [{"role": "user", "content": formatted_prompt}]
 
         model = self.config.get(
-            "model", self.config.get("default_model", "gpt-4o-mini")
+            "model", self.config.get("default_model", "gpt-6-luna")
         )
 
         # Truncate the messages to fit the model's context window
@@ -478,8 +478,8 @@ class ReduceOptimizer:
                 "type": "resolve",
                 "empty": True,
                 "embedding_model": "text-embedding-3-small",
-                "resolution_model": self.config.get("default_model", "gpt-4o-mini"),
-                "comparison_model": self.config.get("default_model", "gpt-4o-mini"),
+                "resolution_model": self.config.get("default_model", "gpt-6-luna"),
+                "comparison_model": self.config.get("default_model", "gpt-6-luna"),
                 "_intermediates": {
                     "map_prompt": op_config.get("_intermediates", {}).get(
                         "last_map_prompt"
@@ -1288,7 +1288,7 @@ class ReduceOptimizer:
         Returns:
             list[dict[str, Any]]: A list of reduce plans, each with different batch sizes and fold prompts.
         """
-        model = op_config.get("model", "gpt-4o-mini")
+        model = op_config.get("model", "gpt-6-luna")
         model_input_context_length = model_cost.get(model, {}).get(
             "max_input_tokens", 8192
         )
@@ -1395,7 +1395,7 @@ class ReduceOptimizer:
         reduce_key = op_config["reduce_key"]
         input_schema = op_config.get("input", {}).get("schema", {})
         output_schema = op_config["output"]["schema"]
-        model = op_config.get("model", "gpt-4o-mini")
+        model = op_config.get("model", "gpt-6-luna")
 
         compression_ratios = {}
 

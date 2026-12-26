@@ -223,7 +223,7 @@ def safe_eval(expression: str, output: dict[str, Any]) -> bool:
             return False
 
 
-def convert_val(value: Any, model: str = "gpt-4o-mini") -> dict[str, Any]:
+def convert_val(value: Any, model: str = "gpt-6-luna") -> dict[str, Any]:
     """Convert a string representation of a type to a dictionary representation."""
     value = value.strip().lower()
     if value in ["str", "text", "string", "varchar"]:
@@ -337,7 +337,7 @@ def _validate_value_against_schema(value: Any, schema: dict[str, Any]) -> bool:
 
 
 def validate_output_types(
-    output: dict[str, Any], output_schema: dict[str, Any], model: str = "gpt-4o-mini"
+    output: dict[str, Any], output_schema: dict[str, Any], model: str = "gpt-6-luna"
 ) -> tuple[bool, list[str]]:
     """
     Validate that each value in output conforms to the type specified by output_schema.

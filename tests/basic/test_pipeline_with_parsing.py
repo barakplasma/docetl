@@ -15,7 +15,7 @@ from docetl.api import (
 
 # Sample configuration for the test
 SAMPLE_CONFIG = """
-default_model: "gpt-4o-mini"
+default_model: "gpt-6-luna"
 
 operations:
   - name: map_operation
@@ -26,7 +26,7 @@ operations:
     output:
       schema:
         summary: string
-    model: "gpt-4o-mini"
+    model: "gpt-6-luna"
 
 datasets:
   sample_dataset:
@@ -179,7 +179,7 @@ def test_pipeline_with_custom_parsing():
         ],
         output=PipelineOutput(type="file", path=tmp_output.name),
         parsing_tools=[custom_exploder],
-        default_model="gpt-4o-mini",
+        default_model="gpt-6-luna",
     )
 
     # Run the pipeline

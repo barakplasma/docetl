@@ -54,7 +54,7 @@ from .validation import (
     strict_render,
 )
 
-BASIC_MODELS = ["gpt-4o-mini", "gpt-4o"]
+BASIC_MODELS = ["gpt-6-luna", "gpt-4o-mini", "gpt-4o"]
 
 
 def _raise_with_provider_hint(model: str, exc: Exception) -> None:
@@ -62,7 +62,7 @@ def _raise_with_provider_hint(model: str, exc: Exception) -> None:
     if model not in BASIC_MODELS and "/" not in model:
         raise ValueError(
             "Note: You may also need to prefix your model name with the "
-            "provider, e.g. 'openai/gpt-4o-mini' or "
+            "provider, e.g. 'openai/gpt-6-luna' or "
             "'gemini/gemini-1.5-flash' to conform to LiteLLM API "
             f"standards. Original error: {exc}"
         ) from exc
@@ -343,6 +343,9 @@ class APIWrapper(object):
             prepared["allowed_openai_params"] = ["tools", "tool_choice"]
         if "gpt-5" in model:
             prepared.pop("temperature", None)
+        if "gpt-6-luna" in model:
+            # Its Chat Completions endpoint rejects tool calls while reasoning is on.
+            prepared.setdefault("reasoning_effort", "none")
         return prepared
 
     @freezeargs

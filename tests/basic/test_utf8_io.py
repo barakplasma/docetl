@@ -36,7 +36,7 @@ def test_csv_dataset_reads_utf8_bom_and_counts_rows(tmp_path):
 def test_load_config_reads_utf8_bom(tmp_path):
     path = tmp_path / "pipeline.yaml"
     path.write_text(
-        f'default_model: gpt-4o-mini\nnote: "{UNICODE_TEXT}"\n',
+        f'default_model: gpt-6-luna\nnote: "{UNICODE_TEXT}"\n',
         encoding="utf-8-sig",
     )
 

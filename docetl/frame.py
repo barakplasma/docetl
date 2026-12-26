@@ -4,7 +4,7 @@ Usage::
 
     import docetl
 
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     results = (
         docetl.read_json("input.json")

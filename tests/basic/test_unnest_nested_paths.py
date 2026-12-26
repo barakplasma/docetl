@@ -12,7 +12,7 @@ def execute(runner, rows, path="user.tags", **options):
     operation = UnnestOperation(
         runner,
         {"name": "nested_unnest", "type": "unnest", "unnest_key": path, **options},
-        "gpt-4o-mini",
+        "gpt-6-luna",
         1,
     )
     result, cost = operation.execute(rows)

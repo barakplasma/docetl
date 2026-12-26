@@ -6,7 +6,7 @@ Needs a running aimock (https://github.com/CopilotKit/aimock); CI starts one:
     AIMOCK_URL=http://127.0.0.1:4010 pytest tests/test_aimock_execution.py
 
 To record again after changing a prompt or schema (costs well under a cent):
-delete tests/fixtures/aimock/recorded/, export a real OPENAI_API_KEY, then
+delete tests/fixtures/aimock/recorded/openai-*.json, export a real OPENAI_API_KEY, then
 
     python -m tests.test_aimock_execution   # one real provider batch
     npx -p @copilotkit/aimock@1.62.0 llmock --record --port 4010 \\

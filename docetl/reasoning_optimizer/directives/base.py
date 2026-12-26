@@ -73,7 +73,7 @@ class Directive(BaseModel, ABC):
     def instantiate(self, *args, **kwargs):
         pass
 
-    def run_tests(self, agent_llm: str = "gpt-4o-mini") -> List[TestResult]:
+    def run_tests(self, agent_llm: str = "gpt-6-luna") -> List[TestResult]:
         """Run all test cases for this directive using LLM judge"""
         import json
         import os

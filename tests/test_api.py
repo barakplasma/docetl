@@ -33,7 +33,7 @@ def reset_default_model():
 
 @pytest.fixture
 def default_model():
-    return "gpt-4o-mini"
+    return "gpt-6-luna"
 
 
 @pytest.fixture
@@ -128,20 +128,20 @@ def right_data():
 
 def test_frame_creation_from_json(temp_input_file):
     """Frame built from read_json should have correct datasets and chaining."""
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     frame = (
         docetl.read_json(temp_input_file)
         .map(
             prompt="Analyze the sentiment of the following text: '{{ input.text }}'. Classify it as either positive, negative, or neutral.",
             output={"schema": {"sentiment": "string"}},
-            model="gpt-4o-mini",
+            model="gpt-6-luna",
         )
         .reduce(
             reduce_key="group",
             prompt="Summarize the following group of values: {{ inputs }} Provide a total and any other relevant statistics.",
             output={"schema": {"total": "number", "avg": "number"}},
-            model="gpt-4o-mini",
+            model="gpt-6-luna",
         )
     )
 
@@ -154,7 +154,7 @@ def test_frame_creation_from_json(temp_input_file):
 
 def test_frame_creation_from_list():
     """Frame built from from_list should have correct datasets."""
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     data = [
         {"text": "Hello", "group": "A"},
@@ -170,7 +170,7 @@ def test_frame_creation_from_list():
 
 def test_frame_immutability(temp_input_file):
     """Each operation should return a new Frame, leaving the original unchanged."""
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     base = docetl.read_json(temp_input_file)
     mapped = base.map(
@@ -196,7 +196,7 @@ def test_pipeline_optimization(
         type="map",
         prompt="Analyze the sentiment of the following text: '{{ input.text }}'. Classify it as either positive, negative, or neutral.",
         output={"schema": {"sentiment": "string"}},
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
     )
     reduce_config = ReduceOp(
         name="group_summary",
@@ -204,7 +204,7 @@ def test_pipeline_optimization(
         reduce_key="group",
         prompt="Summarize the following group of values: {{ inputs }} Provide a total and any other relevant statistics.",
         output={"schema": {"total": "number", "avg": "number"}},
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
     )
 
     temp_input_dataset = Dataset(type="file", path=temp_input_file)
@@ -224,10 +224,10 @@ def test_pipeline_optimization(
         output=PipelineOutput(
             type="file", path=temp_output_file, intermediate_dir=temp_intermediate_dir
         ),
-        default_model="gpt-4o-mini",
+        default_model="gpt-6-luna",
         optimizer_config={
             "rewrite_agent_model": "gpt-4o",
-            "judge_agent_model": "gpt-4o-mini",
+            "judge_agent_model": "gpt-6-luna",
         },
     )
 
@@ -246,14 +246,14 @@ def test_pipeline_optimization(
 
 def test_map_execution(temp_input_file):
     """Map operation via Frame API should execute and return results."""
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     results = (
         docetl.read_json(temp_input_file)
         .map(
             prompt="Analyze the sentiment of the following text: '{{ input.text }}'. Classify it as either positive, negative, or neutral.",
             output={"schema": {"sentiment": "string"}},
-            model="gpt-4o-mini",
+            model="gpt-6-luna",
         )
         .collect()
     )
@@ -266,7 +266,7 @@ def test_map_execution(temp_input_file):
 
 def test_parallel_map_execution(temp_input_file):
     """Parallel map via Frame API should execute and return results."""
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     results = (
         docetl.read_json(temp_input_file)
@@ -276,13 +276,13 @@ def test_parallel_map_execution(temp_input_file):
                     "name": "sentiment",
                     "prompt": "Analyze the sentiment of the following text: '{{ input.text }}'. Classify it as either positive, negative, or neutral.",
                     "output_keys": ["sentiment"],
-                    "model": "gpt-4o-mini",
+                    "model": "gpt-6-luna",
                 },
                 {
                     "name": "word_count",
                     "prompt": "Count the number of words in the following text: '{{ input.text }}'. Return the count as an integer.",
                     "output_keys": ["word_count"],
-                    "model": "gpt-4o-mini",
+                    "model": "gpt-6-luna",
                 },
             ],
             output={"schema": {"sentiment": "string", "word_count": "integer"}},
@@ -296,13 +296,13 @@ def test_parallel_map_execution(temp_input_file):
 
 def test_filter_execution(temp_input_file):
     """Filter via Frame API should execute and return results."""
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     results = (
         docetl.read_json(temp_input_file)
         .filter(
             prompt="Is the sentiment of the following text positive? '{{ input.text }}'. Return true if positive, false otherwise.",
-            model="gpt-4o-mini",
+            model="gpt-6-luna",
             output={"schema": {"filtered": "boolean"}},
         )
         .collect()
@@ -315,7 +315,7 @@ def test_filter_execution(temp_input_file):
 
 def test_reduce_execution(reduce_sample_data):
     """Reduce via Frame API should execute and return results."""
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     results = (
         docetl.read_json(reduce_sample_data)
@@ -323,7 +323,7 @@ def test_reduce_execution(reduce_sample_data):
             reduce_key="group",
             prompt="Summarize the following group of values: {{ inputs }} Provide a total and any other relevant statistics.",
             output={"schema": {"total": "number", "avg": "number"}},
-            model="gpt-4o-mini",
+            model="gpt-6-luna",
         )
         .collect()
     )
@@ -334,7 +334,7 @@ def test_reduce_execution(reduce_sample_data):
 
 def test_resolve_execution(resolve_sample_data):
     """Resolve via Frame API should execute and return results."""
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     results = (
         docetl.read_json(resolve_sample_data)
@@ -344,8 +344,8 @@ def test_resolve_execution(resolve_sample_data):
             comparison_prompt="Compare the following two entries and determine if they likely refer to the same person: Person 1: {{ input1 }} Person 2: {{ input2 }} Return true if they likely match, false otherwise.",
             output={"schema": {"name": "string"}},
             embedding_model="text-embedding-3-small",
-            comparison_model="gpt-4o-mini",
-            resolution_model="gpt-4o-mini",
+            comparison_model="gpt-6-luna",
+            resolution_model="gpt-6-luna",
             resolution_prompt="Given the following list of similar entries, determine one common name. {{ inputs }}",
         )
         .collect()
@@ -356,7 +356,7 @@ def test_resolve_execution(resolve_sample_data):
 
 def test_equijoin_execution(left_data, right_data):
     """Equijoin via Frame API should execute and return results."""
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     left = docetl.read_json(left_data)
     right = docetl.read_json(right_data)
@@ -366,7 +366,7 @@ def test_equijoin_execution(left_data, right_data):
             right,
             comparison_prompt="Compare the following two entries and determine if they are the same id: Left: {{ left.id }} Right: {{ right.id }}",
             embedding_model="text-embedding-3-small",
-            comparison_model="gpt-4o-mini",
+            comparison_model="gpt-6-luna",
         )
         .collect()
     )
@@ -399,7 +399,7 @@ def _callable_to_code(fn) -> str:
 
 def test_code_map_via_frame():
     """code_map via Frame API should apply the transform function."""
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     data = [{"x": 1}, {"x": 2}, {"x": 3}]
     results = (
@@ -416,7 +416,7 @@ def test_code_map_via_frame():
 
 def test_code_filter_via_frame():
     """code_filter via Frame API should filter rows by the predicate."""
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     data = [
         {"id": 1, "keep": True},
@@ -435,7 +435,7 @@ def test_code_filter_via_frame():
 
 def test_code_reduce_via_frame():
     """code_reduce via Frame API should group and reduce."""
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     data = [
         {"group": "A", "value": 10},
@@ -475,7 +475,7 @@ def test_extractop_is_exported():
 def test_from_dict_round_trip(temp_input_file, temp_output_file, temp_intermediate_dir):
     """Pipeline.from_dict should produce a Pipeline whose _to_dict matches the input."""
     config = {
-        "default_model": "gpt-4o-mini",
+        "default_model": "gpt-6-luna",
         "datasets": {
             "docs": {"type": "file", "path": temp_input_file},
         },
@@ -510,7 +510,7 @@ def test_from_dict_round_trip(temp_input_file, temp_output_file, temp_intermedia
     pipeline = Pipeline.from_dict(config, name="test_rt")
 
     assert pipeline.name == "test_rt"
-    assert pipeline.default_model == "gpt-4o-mini"
+    assert pipeline.default_model == "gpt-6-luna"
     assert len(pipeline.operations) == 2
     assert len(pipeline.steps) == 2
 
@@ -536,7 +536,7 @@ def test_from_dict_round_trip(temp_input_file, temp_output_file, temp_intermedia
 def test_from_dict_with_equijoin(temp_output_file, temp_intermediate_dir):
     """from_dict should handle equijoin operations and dict-style step operations."""
     config = {
-        "default_model": "gpt-4o-mini",
+        "default_model": "gpt-6-luna",
         "datasets": {
             "left": {"type": "file", "path": "left.json"},
             "right": {"type": "file", "path": "right.json"},
@@ -574,7 +574,7 @@ def test_from_dict_with_equijoin(temp_output_file, temp_intermediate_dir):
 
 def test_collect_returns_rows_and_to_pandas_returns_dataframe():
     """collect() returns list[dict]; to_pandas() returns a DataFrame."""
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     data = [{"x": 1}, {"x": 2}, {"x": 3}]
     frame = docetl.from_list(data).code_map(code=_callable_to_code(_code_map_transform))
@@ -611,10 +611,10 @@ def test_dsrunner_accepts_pipeline(temp_input_file, temp_output_file, temp_inter
         output=PipelineOutput(
             type="file", path=temp_output_file, intermediate_dir=temp_intermediate_dir
         ),
-        default_model="gpt-4o-mini",
+        default_model="gpt-6-luna",
     )
 
     runner = DSLRunner(pipeline, max_threads=4)
     assert runner.pipeline is pipeline
-    assert runner.default_model == "gpt-4o-mini"
+    assert runner.default_model == "gpt-6-luna"
     assert "sentiment" in runner._op_map

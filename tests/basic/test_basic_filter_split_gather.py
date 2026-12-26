@@ -21,7 +21,7 @@ def filter_config():
         "type": "filter",
         "prompt": "Determine if the following text is longer than 3 words: '{{ input.text }}'. Return true if it is, false otherwise.",
         "output": {"schema": {"keep": "boolean"}},
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
     }
 
 
@@ -40,7 +40,7 @@ def extract_config_missing_key():
         "type": "extract",
         "prompt": "Identify portions of the document that contain numeric data: {{ input.text }}",
         "document_keys": ["missing_key"],
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
         "skip_on_error": True,
     }
 
@@ -52,7 +52,7 @@ def extract_config_limit():
         "type": "extract",
         "prompt": "Extract the main topic from this text: {{ input.text }}",
         "document_keys": ["text"],
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
         "limit": 1,
     }
 
@@ -217,7 +217,7 @@ def equijoin_config():
         "blocking_keys": {"left": ["id"], "right": ["user_id"]},
         "comparison_prompt": "Do these two records refer to the same user? Answer true if and only if the two id numbers are exactly equal, and false otherwise. Left id: {{ left.id }}. Right id: {{ right.user_id }}.",
         "embedding_model": "text-embedding-3-small",
-        "comparison_model": "gpt-4o-mini",
+        "comparison_model": "gpt-6-luna",
     }
 
 

@@ -1133,7 +1133,7 @@ class JoinOptimizer:
                     op.compare_pair,
                     self.op_config["comparison_prompt"],
                     self.op_config.get(
-                        "comparison_model", self.config.get("model", "gpt-4o-mini")
+                        "comparison_model", self.config.get("model", "gpt-6-luna")
                     ),
                     input_data[i],
                     input_data[j],
@@ -1171,7 +1171,7 @@ class JoinOptimizer:
                     op.compare_pair,
                     self.op_config["comparison_prompt"],
                     self.op_config.get(
-                        "comparison_model", self.config.get("model", "gpt-4o-mini")
+                        "comparison_model", self.config.get("model", "gpt-6-luna")
                     ),
                     left_data[i],
                     right_data[j] if right_data else left_data[j],

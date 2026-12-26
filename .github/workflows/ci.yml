@@ -94,21 +94,23 @@ jobs:
           AIMOCK_URL: ${{ steps.aimock.outputs.url }}
         run: uv run --no-sync pytest tests/test_aimock_execution.py
 
-      - name: Run live integration tests
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+      - name: Replay the recorded OpenAI suite
+        env:
+          OPENAI_API_KEY: replayed
+          OPENAI_BASE_URL: ${{ steps.aimock.outputs.url }}/v1
+          DOCETL_HOME_DIR: ${{ runner.temp }}/docetl-replay
+        run: >
+          uv run --no-sync pytest -n auto -m "not live_only"
+          tests/basic tests/test_api.py
+          tests/test_runner_caching.py tests/test_pandas_accessors.py tests/test_output_modes.py
+
+      # Costs money, so only when started by hand from the Actions tab.
+      - name: Run live-only tests against OpenAI
+        if: github.event_name == 'workflow_dispatch' && matrix.python-version == '3.12'
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: |
-          if [ -z "$OPENAI_API_KEY" ]; then
-            if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-              echo "::warning::OPENAI_API_KEY unavailable; live integration tests skipped."
-              exit 0
-            fi
-            echo "::error::OPENAI_API_KEY is required for live integration tests on trusted runs."
-            exit 1
-          fi
-          uv run --no-sync make tests-basic
-
-      - name: Explain skipped fork integration tests
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
-        run: echo "::notice::Live integration tests are not run on fork PRs because repository secrets are unavailable."
+          DOCETL_HOME_DIR: ${{ runner.temp }}/docetl-live
+        run: >
+          uv run --no-sync pytest -n 4 -m live_only
+          tests/basic tests/test_api.py
+          tests/test_runner_caching.py tests/test_pandas_accessors.py tests/test_output_modes.py

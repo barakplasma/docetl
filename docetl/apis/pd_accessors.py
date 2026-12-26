@@ -5,7 +5,7 @@ Usage::
     import pandas as pd
     import docetl
 
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     df = pd.DataFrame({"text": ["Apple is a tech company", "Microsoft makes Windows"]})
     result = df.semantic.map(
@@ -66,7 +66,7 @@ class SemanticAccessor:
 
         from docetl.runner import DSLRunner
 
-        settings = {"default_model": "gpt-4o-mini", **_config.runner_settings()}
+        settings = {"default_model": "gpt-6-luna", **_config.runner_settings()}
         key = json.dumps(
             {**settings, "max_threads": _config.max_threads},
             sort_keys=True,

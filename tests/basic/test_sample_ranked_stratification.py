@@ -45,7 +45,7 @@ def operation(method, samples, **options):
         **options,
     }
     return (
-        SampleOperation(SimpleNamespace(config={}, api=api), config, "gpt-4o-mini", 1),
+        SampleOperation(SimpleNamespace(config={}, api=api), config, "gpt-6-luna", 1),
         api,
     )
 

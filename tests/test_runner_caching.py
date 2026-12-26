@@ -56,7 +56,7 @@ def create_pipeline(input_file, output_file, intermediate_dir, operation_prompt,
         output=PipelineOutput(
             type="file", path=output_file, intermediate_dir=intermediate_dir
         ),
-        default_model="gpt-4o-mini",
+        default_model="gpt-6-luna",
     )
 
 
@@ -115,14 +115,14 @@ def test_partial_caching(temp_input_file, temp_output_file, temp_intermediate_di
                 type="map",
                 prompt="Analyze the sentiment of the following text: '{{ input.text }}'",
                 output={"schema": {"sentiment": "string"}},
-                model="gpt-4o-mini",
+                model="gpt-6-luna",
             ),
             MapOp(
                 name="second_operation_bad",
                 type="map",
                 prompt="Summarize the following text: '{{ forororororo }}'",
                 output={"schema": {"summary": "1000"}},
-                model="gpt-4o-mini",
+                model="gpt-6-luna",
             ),
         ],
         steps=[
@@ -135,7 +135,7 @@ def test_partial_caching(temp_input_file, temp_output_file, temp_intermediate_di
         output=PipelineOutput(
             type="file", path=temp_output_file, intermediate_dir=temp_intermediate_dir
         ),
-        default_model="gpt-4o-mini",
+        default_model="gpt-6-luna",
     )
 
     # Run the initial pipeline
@@ -152,7 +152,7 @@ def test_partial_caching(temp_input_file, temp_output_file, temp_intermediate_di
                 type="map",
                 prompt="Analyze the sentiment of the following text: '{{ input.text }}'",
                 output={"schema": {"sentiment": "string"}},
-                model="gpt-4o-mini",
+                model="gpt-6-luna",
             ),
         ],
         steps=[
@@ -165,7 +165,7 @@ def test_partial_caching(temp_input_file, temp_output_file, temp_intermediate_di
         output=PipelineOutput(
             type="file", path=temp_output_file, intermediate_dir=temp_intermediate_dir
         ),
-        default_model="gpt-4o-mini",
+        default_model="gpt-6-luna",
     )
     rerun_cost = new_pipeline_with_only_one_op.run()
 

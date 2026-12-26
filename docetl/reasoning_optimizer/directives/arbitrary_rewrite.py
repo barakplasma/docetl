@@ -327,7 +327,7 @@ class ArbitraryRewriteDirective(Directive):
         self,
         operators: List[Dict],
         target_ops: List[str] = None,
-        agent_llm: str = "gpt-4o-mini",
+        agent_llm: str = "gpt-6-luna",
         message_history: list | None = None,
         **kwargs,
     ):

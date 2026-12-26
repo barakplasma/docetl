@@ -40,7 +40,7 @@ class Optimizer:
         self,
         runner: "DSLRunner",
         rewrite_agent_model: str = "gpt-5.1",
-        judge_agent_model: str = "gpt-4o-mini",
+        judge_agent_model: str = "gpt-6-luna",
         litellm_kwargs: dict[str, Any] | None = None,
         resume: bool = False,
         timeout: int = 60,
@@ -162,8 +162,8 @@ class Optimizer:
             "empty": True,
             "optimize": True,
             "embedding_model": "text-embedding-3-small",
-            "resolution_model": self.config.get("default_model", "gpt-4o-mini"),
-            "comparison_model": self.config.get("default_model", "gpt-4o-mini"),
+            "resolution_model": self.config.get("default_model", "gpt-6-luna"),
+            "comparison_model": self.config.get("default_model", "gpt-6-luna"),
             "_intermediates": {
                 "map_prompt": map_desc.config.get("prompt"),
                 "reduce_key": reduce_key,
@@ -354,7 +354,7 @@ class Optimizer:
             "name": f"synthesized_{output_key}_extraction",
             "type": "map",
             "prompt": agent_results["map_prompt"],
-            "model": self.config.get("default_model", "gpt-4o-mini"),
+            "model": self.config.get("default_model", "gpt-6-luna"),
             "output": {"schema": {output_key: "string"}},
             "optimize": False,
         }

@@ -1413,3 +1413,10 @@ def test_compiled_calls_use_default_api_base_and_share_its_cache(
     assert seen == ["http://gateway.internal/v1"]
     assert first == second == [{"text": "one", "label": "same"}]
     isolated_cache.close()
+
+
+def test_gpt_6_luna_turns_reasoning_off_unless_asked(runner):
+    prepare = runner.api._prepare_completion_kwargs
+    assert prepare("openai/gpt-6-luna")["reasoning_effort"] == "none"
+    assert prepare("gpt-6-luna", {"reasoning_effort": "low"})["reasoning_effort"] == "low"
+    assert "reasoning_effort" not in prepare("gpt-4o")

@@ -8,7 +8,7 @@ from tests.conftest import runner
 
 @pytest.fixture
 def default_model():
-    return "gpt-4o-mini"
+    return "gpt-6-luna"
 
 
 @pytest.fixture
@@ -112,7 +112,7 @@ def resolve_themes_config():
         Create a single, concise theme that captures the essence of all these themes.
         """,
         "output": {"schema": {"theme": "str"}},
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
     }
 
 
