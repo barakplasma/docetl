@@ -25,7 +25,7 @@ def cluster_config():
 
         Provide the title of the super-concept, and a description.
         """,
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
     }
 
 

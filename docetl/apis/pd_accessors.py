@@ -5,7 +5,7 @@ Usage::
     import pandas as pd
     import docetl
 
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     df = pd.DataFrame({"text": ["Apple is a tech company", "Microsoft makes Windows"]})
     result = df.semantic.map(
@@ -66,7 +66,7 @@ class SemanticAccessor:
 
         from docetl.runner import DSLRunner
 
-        settings = {"default_model": "gpt-4o-mini", **_config.runner_settings()}
+        settings = {"default_model": "gpt-6-luna", **_config.runner_settings()}
         key = json.dumps(
             {**settings, "max_threads": _config.max_threads},
             sort_keys=True,
@@ -88,7 +88,11 @@ class SemanticAccessor:
         return runner
 
     def _run_op_direct(
-        self, op_type: str, data: list[dict], config: dict[str, Any], runner=None
+        self,
+        op_type: str,
+        data: list[dict[str, Any]] | dict[str, list[dict[str, Any]]],
+        config: dict[str, Any],
+        runner=None,
     ) -> tuple[list[dict], float]:
         """Execute an operation using the operation class directly (for cases
         that need runner access, like JoinOptimizer)."""
@@ -108,6 +112,7 @@ class SemanticAccessor:
         )
 
         if config["type"] == "equijoin":
+            assert isinstance(data, dict)
             results, cost = op.execute(data["left"], data["right"])
         elif config["type"] == "filter":
             results, cost = op.execute(data, False)
@@ -132,9 +137,9 @@ class SemanticAccessor:
     def map(
         self,
         prompt: str,
-        output: dict[str, Any] = None,
+        output: dict[str, Any] | None = None,
         *,
-        output_schema: dict[str, Any] = None,
+        output_schema: dict[str, Any] | None = None,
         **kwargs,
     ) -> pd.DataFrame:
         if output_schema is not None and output is None:
@@ -180,17 +185,19 @@ class SemanticAccessor:
     def reduce(
         self,
         prompt: str,
-        output: dict[str, Any] = None,
+        output: dict[str, Any] | None = None,
         *,
-        output_schema: dict[str, Any] = None,
-        reduce_keys: str | list[str] = ["_all"],
+        output_schema: dict[str, Any] | None = None,
+        reduce_keys: str | list[str] | None = None,
         **kwargs,
     ) -> pd.DataFrame:
         if output_schema is not None and output is None:
             output = {"schema": output_schema}
         if output is None:
             raise ValueError("'output' must be provided with a 'schema' key")
-        if isinstance(reduce_keys, str):
+        if reduce_keys is None:
+            reduce_keys = ["_all"]
+        elif isinstance(reduce_keys, str):
             reduce_keys = [reduce_keys]
 
         config = {
@@ -255,22 +262,26 @@ class SemanticAccessor:
         self,
         *,
         reduce_prompt: str,
-        output: dict[str, Any] = None,
-        output_schema: dict[str, Any] = None,
+        output: dict[str, Any] | None = None,
+        output_schema: dict[str, Any] | None = None,
         fuzzy: bool = False,
         comparison_prompt: str | None = None,
         resolution_prompt: str | None = None,
         resolution_output: dict[str, Any] | None = None,
-        reduce_keys: str | list[str] = ["_all"],
-        resolve_kwargs: dict[str, Any] = {},
-        reduce_kwargs: dict[str, Any] = {},
+        reduce_keys: str | list[str] | None = None,
+        resolve_kwargs: dict[str, Any] | None = None,
+        reduce_kwargs: dict[str, Any] | None = None,
     ) -> pd.DataFrame:
         if output_schema is not None and output is None:
             output = {"schema": output_schema}
         if output is None:
             raise ValueError("'output' must be provided with a 'schema' key")
-        if isinstance(reduce_keys, str):
+        if reduce_keys is None:
+            reduce_keys = ["_all"]
+        elif isinstance(reduce_keys, str):
             reduce_keys = [reduce_keys]
+        resolve_kwargs = resolve_kwargs or {}
+        reduce_kwargs = reduce_kwargs or {}
 
         input_data = self._df.to_dict("records")
 

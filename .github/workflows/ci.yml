@@ -7,35 +7,117 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
-    env:
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install uv
-        run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          prune-cache: false
+          cache-dependency-glob: "uv.lock"
 
       - name: Copy environment file
         run: cp .env.sample .env
 
       - name: Install dependencies
-        run: |
-          uv sync --all-groups --all-extras
+        # Only install extras exercised by this workflow (retrieval/lancedb);
+        # --all-extras pulls ~3.7 GB of unused CUDA/PyTorch/PaddlePaddle wheels.
+        run: uv sync --frozen --all-groups --extra retrieval
 
-      - name: Run pytest
-        run: uv run make tests-basic
+      - name: Lint (ruff)
+        run: |
+          uv run --no-sync ruff check docetl server
+          uv run --no-sync ruff check --preview --select PLW1514 docetl server
+
+      - name: Run mypy baseline check
+        if: matrix.python-version == '3.12'
+        run: uv run --no-sync python scripts/check_mypy.py
+
+      - name: Run credential-independent tests
+        run: |
+          TESTS=(
+            tests/basic/test_code_operations.py
+            tests/basic/test_utf8_io.py
+            tests/test_plan_traits.py
+            tests/test_plan_schema.py
+            tests/test_plan_roundtrip.py
+            tests/test_cascade_core.py
+            tests/test_cascade_cache.py
+            tests/test_cascade_embedding.py
+            tests/test_cascade_filter.py
+            tests/test_cascade_logprob.py
+            tests/test_cascade_pairs.py
+            tests/test_operation_registry.py
+            tests/test_immutability.py
+            tests/test_map_calibration_config.py
+            tests/test_mypy_check.py
+            tests/test_batch_execution.py
+            tests/test_batch_protocol.py
+            tests/test_batch_recovery.py
+            tests/test_resilient_gateway.py
+            tests/test_resilient_map.py
+            tests/test_resilient_protocol.py
+            tests/test_resilient_scheduler.py
+            tests/test_validation_eval.py
+            tests/test_parallel_search.py
+            tests/test_repository_examples.py
+          )
+          # The decision-model suite is introduced separately in PR #538.
+          if [ -f tests/test_decision_models.py ]; then
+            TESTS+=(tests/test_decision_models.py)
+          fi
+          uv run --no-sync pytest -n auto "${TESTS[@]}"
+
+      - name: Start aimock (OpenAI API mock)
+        id: aimock
+        uses: CopilotKit/aimock@v1
+        with:
+          version: "1.62.0"
+          config: tests/fixtures/aimock/aimock.json
+
+      - name: Replay recorded OpenAI responses through compiled execution
+        env:
+          AIMOCK_URL: ${{ steps.aimock.outputs.url }}
+        run: uv run --no-sync pytest tests/test_aimock_execution.py
+
+      - name: Replay the recorded OpenAI suite
+        env:
+          OPENAI_API_KEY: replayed
+          OPENAI_BASE_URL: ${{ steps.aimock.outputs.url }}/v1
+          DOCETL_HOME_DIR: ${{ runner.temp }}/docetl-replay
+        run: >
+          uv run --no-sync pytest -n auto -m "not live_only"
+          tests/basic tests/test_api.py
+          tests/test_runner_caching.py tests/test_pandas_accessors.py tests/test_output_modes.py
+
+      # Costs money, so only when started by hand from the Actions tab.
+      - name: Run live-only tests against OpenAI
+        if: github.event_name == 'workflow_dispatch' && matrix.python-version == '3.12'
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          DOCETL_HOME_DIR: ${{ runner.temp }}/docetl-live
+        run: >
+          uv run --no-sync pytest -n 4 -m live_only
+          tests/basic tests/test_api.py
+          tests/test_runner_caching.py tests/test_pandas_accessors.py tests/test_output_modes.py

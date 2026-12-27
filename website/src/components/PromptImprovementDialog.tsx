@@ -5,7 +5,7 @@ import React, {
   useRef,
   useMemo,
 } from "react";
-import { useChat } from "ai/react";
+import { useChat } from "@/hooks/use-chat";
 import { Operation } from "@/app/types";
 import { Button } from "@/components/ui/button";
 import {

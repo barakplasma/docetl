@@ -30,7 +30,7 @@ def test_dir(tmp_path):
 @pytest.fixture
 def test_config(test_dir):
     return {
-        "default_model": "gpt-4o-mini",
+        "default_model": "gpt-6-luna",
         "datasets": {
             "test_data": {
                 "type": "file",

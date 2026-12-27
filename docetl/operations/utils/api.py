@@ -6,8 +6,10 @@ import math
 import os
 import re
 import time
+import uuid
 from dataclasses import replace
 from enum import Enum
+from pathlib import Path
 from typing import Any
 
 import litellm
@@ -16,6 +18,7 @@ from litellm import (
     ModelResponse,
     RateLimitError,
     ServiceUnavailableError,
+    Timeout,
     completion,
     embedding,
     get_llm_provider,
@@ -34,6 +37,7 @@ from docetl.execution import (
     ExecutionTarget,
     LogicalLLMRequest,
     PhysicalExecutionPlan,
+    atomic_write,
     compile_execution_plan,
     execute_plan,
 )
@@ -57,7 +61,19 @@ from .validation import (
     validate_output_types,
 )
 
-BASIC_MODELS = ["gpt-4o-mini", "gpt-4o"]
+
+def validation_feedback(output: Any, rules: Any) -> list[dict[str, str]]:
+    """The turns that show a model its rejected output and ask for another."""
+    return [
+        {"role": "assistant", "content": json.dumps(output)},
+        {
+            "role": "user",
+            "content": f"Your output {output} either failed to match my specified schema or failed one or more of the following validation rules: {str(rules)}\n\nPlease try again.",
+        },
+    ]
+
+
+BASIC_MODELS = ["gpt-6-luna", "gpt-4o-mini", "gpt-4o"]
 
 
 def _raise_with_provider_hint(model: str, exc: Exception) -> None:
@@ -65,7 +81,7 @@ def _raise_with_provider_hint(model: str, exc: Exception) -> None:
     if model not in BASIC_MODELS and "/" not in model:
         raise ValueError(
             "Note: You may also need to prefix your model name with the "
-            "provider, e.g. 'openai/gpt-4o-mini' or "
+            "provider, e.g. 'openai/gpt-6-luna' or "
             "'gemini/gemini-1.5-flash' to conform to LiteLLM API "
             f"standards. Original error: {exc}"
         ) from exc
@@ -83,9 +99,125 @@ def is_deepseek_r1(model: str) -> bool:
     return "deepseek-r1" in model or "deepseek-reasoner" in model
 
 
+try:
+    from litellm import systemone
+except ImportError:  # pragma: no cover - older litellm (<1.112.0)
+    systemone = None
+
+
+def _get_litellm_systemone() -> Any:
+    """Return ``litellm.systemone`` or raise an informative ``ImportError``
+    when running against an older LiteLLM release."""
+    if systemone is None:
+        raise ImportError(
+            "Decision model support requires litellm>=1.112.0 (with "
+            "`litellm.systemone`). Upgrade litellm to use decision models."
+        )
+    return systemone
+
+
 def is_snowflake(model: str) -> bool:
     model = model.lower()
     return "snowflake" in model
+
+
+_GATEWAY_PREFIX = "litellm_proxy/"
+
+# Transient decision-call failures are retried this many times (rate limits
+# with exponential backoff) before the error is surfaced.
+_DECISION_MAX_RETRIES = 4
+
+_DECISION_MODEL_PREFIXES = (
+    "typesafe/",
+    "laya/",
+    "bespoke/",
+    "strands_decider/",
+    "nace/",
+)
+
+
+def is_decision_model(model: str | None) -> bool:
+    """Whether *model* names a decision/System One model (e.g. TypeSafe Jev,
+    Cloudflare Clef, Laya, Bespoke Nimble, Gemini Decision 1).
+
+    Checks LiteLLM's model registry (``mode in ("evaluation", "decisions",
+    "decision")``) and falls back to known decision-only provider prefixes,
+    including behind a ``litellm_proxy/`` gateway prefix.
+    Custom gateway aliases whose mode is unknown to LiteLLM (e.g.
+    ``litellm_proxy/decision/jev``) cannot be detected by name; they opt in
+    explicitly via ``decision_model: true`` on the operation (see
+    :func:`uses_decision_model`), ``proxy_mode="decision"`` on
+    ``CascadeConfig``, or by using the dedicated ``decide`` operation.
+    """
+    if not model:
+        return False
+    lower = model.lower()
+    if lower.startswith(_DECISION_MODEL_PREFIXES):
+        return True
+    if lower.startswith(_GATEWAY_PREFIX) and lower[len(_GATEWAY_PREFIX) :].startswith(
+        _DECISION_MODEL_PREFIXES
+    ):
+        return True
+    try:
+        import litellm
+
+        info = litellm.get_model_info(model)
+        if info.get("mode") in ("evaluation", "decisions", "decision"):
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def uses_decision_model(config: dict[str, Any] | None, model: str | None) -> bool:
+    """Whether an operation should call *model* through the decision API.
+
+    An explicit ``decision_model: true/false`` in the operation config wins
+    (needed for gateway aliases LiteLLM cannot classify); otherwise fall back
+    to :func:`is_decision_model` name-based detection.
+    """
+    flag = (config or {}).get("decision_model")
+    if flag is not None:
+        return bool(flag)
+    return is_decision_model(model)
+
+
+DEFAULT_DECISION_NOUL_INSTRUCTIONS = (
+    "Answer yes if the statement or question in the state is true."
+)
+
+
+def decision_noul_options(config: dict[str, Any] | None) -> tuple[str, float]:
+    """Resolve ``(decision_instructions, decision_threshold)`` for an operation.
+
+    Both options are declared ``| None``, so an explicit ``null`` in the config
+    must fall back to the default exactly like an absent key.
+    """
+    config = config or {}
+    instructions = (
+        config.get("decision_instructions") or DEFAULT_DECISION_NOUL_INSTRUCTIONS
+    )
+    threshold = config.get("decision_threshold")
+    return instructions, 0.5 if threshold is None else float(threshold)
+
+
+def endpoint_kwargs(
+    model: str | None, options: dict[str, Any], default: str | None
+) -> dict[str, str]:
+    """Select one endpoint argument, preserving an explicit LiteLLM alias."""
+    for key in ("api_base", "base_url"):
+        if options.get(key):
+            return {key: options[key]}
+    base = default
+    if not base and model and model.lower().startswith(_GATEWAY_PREFIX):
+        base = os.environ.get("LITELLM_PROXY_API_BASE")
+    return {"api_base": base} if base else {}
+
+
+def _request_kwargs(options: dict[str, Any], endpoint: dict[str, str]) -> dict[str, Any]:
+    return {
+        k: v for k, v in options.items() if k not in ("api_base", "base_url")
+    } | endpoint
 
 
 class APIWrapper(object):
@@ -150,7 +282,7 @@ class APIWrapper(object):
             model_names.append(name)
 
         # Build fallbacks list: operation model falls back to all fallback models
-        router_kwargs = {"model_list": model_list}
+        router_kwargs: dict[str, Any] = {"model_list": model_list}
         if len(model_names) > 1:
             # fallbacks should be a list of dicts: [{"model1": ["fallback1", "fallback2"]}]
             router_kwargs["fallbacks"] = [{operation_model: model_names[1:]}]
@@ -163,18 +295,26 @@ class APIWrapper(object):
         """Extract token usage from a LiteLLM response and accumulate on the runner."""
         if response and hasattr(response, "usage") and response.usage:
             usage = response.usage
-            prompt_tokens = getattr(usage, "prompt_tokens", 0) or 0
-            completion_tokens = getattr(usage, "completion_tokens", 0) or 0
+            prompt_tokens = (
+                getattr(usage, "prompt_tokens", None)
+                or getattr(usage, "input_tokens", 0)
+                or 0
+            )
+            completion_tokens = (
+                getattr(usage, "completion_tokens", None)
+                or getattr(usage, "output_tokens", 0)
+                or 0
+            )
             self.runner.total_token_usage[model]["prompt_tokens"] += prompt_tokens
             self.runner.total_token_usage[model][
                 "completion_tokens"
             ] += completion_tokens
 
             # Track cached/cache-creation tokens if available
-            cached = 0
+            cached = getattr(usage, "cached_tokens", 0) or 0
             details = getattr(usage, "prompt_tokens_details", None)
             if details:
-                cached = getattr(details, "cached_tokens", 0) or 0
+                cached = max(cached, getattr(details, "cached_tokens", 0) or 0)
             # Anthropic reports cache reads separately
             cache_read = getattr(usage, "cache_read_input_tokens", 0) or 0
             cached = max(cached, cache_read)
@@ -183,12 +323,49 @@ class APIWrapper(object):
                     self.runner.total_token_usage[model].get("cached_tokens", 0)
                     + cached
                 )
-            cache_creation = getattr(usage, "cache_creation_input_tokens", 0) or 0
+            cache_creation = (
+                getattr(usage, "cache_creation_input_tokens", None)
+                or getattr(usage, "cache_write_tokens", 0)
+                or 0
+            )
             if cache_creation:
                 self.runner.total_token_usage[model]["cache_creation_tokens"] = (
                     self.runner.total_token_usage[model].get("cache_creation_tokens", 0)
                     + cache_creation
                 )
+
+    def _prepare_completion_kwargs(
+        self,
+        model: str,
+        litellm_completion_kwargs: dict[str, Any] | None = None,
+        *,
+        op_config: dict[str, Any] | None = None,
+        default_temperature: float | None = None,
+        include_snowflake_tools: bool = True,
+        endpoint: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
+        """Return a fresh copy of LiteLLM completion kwargs normalized for ``model``."""
+        options = litellm_completion_kwargs or {}
+        resolved_endpoint = (
+            endpoint
+            if endpoint is not None
+            else endpoint_kwargs(model, options, self.default_lm_api_base)
+        )
+        prepared = _request_kwargs(options, resolved_endpoint)
+        if default_temperature is not None:
+            prepared.setdefault("temperature", default_temperature)
+        if op_config:
+            output_cfg = op_config.get("output") or {}
+            if "n" in output_cfg:
+                prepared["n"] = output_cfg["n"]
+        if include_snowflake_tools and is_snowflake(model):
+            prepared["allowed_openai_params"] = ["tools", "tool_choice"]
+        if "gpt-5" in model:
+            prepared.pop("temperature", None)
+        if "gpt-6-luna" in model:
+            # Its Chat Completions endpoint rejects tool calls while reasoning is on.
+            prepared.setdefault("reasoning_effort", "none")
+        return prepared
 
     @freezeargs
     def gen_embedding(self, model: str, input: list[str]) -> list[float]:
@@ -264,8 +441,8 @@ class APIWrapper(object):
         timeout_seconds: int = 120,
         max_retries_per_timeout: int = 2,
         bypass_cache: bool = False,
-        litellm_completion_kwargs: dict[str, Any] = {},
-        op_config: dict[str, Any] = {},
+        litellm_completion_kwargs: dict[str, Any] | None = None,
+        op_config: dict[str, Any] | None = None,
     ) -> LLMResult:
         # Turn the output schema into a list of schemas
         output_schema = convert_dict_schema_to_list_schema(output_schema)
@@ -297,8 +474,8 @@ class APIWrapper(object):
         """Build one OpenAI-compatible request body without executing it.
 
         Batch backends deliberately support the non-agentic, row-local call
-        shape first. Gleaning and agent loops need dependent rounds and
-        are rejected by ``MapOperation`` before this point.
+        shape first. Gleaning and agent loops need more than one dependent
+        round and are rejected by ``MapOperation`` before this point.
         """
         props = {key: convert_val(value) for key, value in output_schema.items()}
         output_mode = op_config.get("output", {}).get("mode", OutputMode.TOOLS.value)
@@ -336,10 +513,6 @@ class APIWrapper(object):
             "allowed_openai_params",
         ):
             body.pop(client_key, None)
-        if "n" in op_config.get("output", {}):
-            body["n"] = op_config["output"]["n"]
-        if "gpt-5" in model:
-            body.pop("temperature", None)
 
         if execution_config.get("mode", "batch") == "direct":
             body["model"] = model
@@ -399,11 +572,7 @@ class APIWrapper(object):
             if "claude" not in model:
                 # Raw Batch JSONL bypasses LiteLLM's completion transformations.
                 # Strictness belongs on the function and its parameters.
-                if (
-                    execution_config.get("mode") == "batch"
-                    and execution_config.get("provider") == "openai"
-                    and op_type == "map"
-                ):
+                if execution_config.get("_resumable"):
                     tool["function"]["strict"] = True
                     parameters["additionalProperties"] = False
                 else:
@@ -427,10 +596,15 @@ class APIWrapper(object):
         self,
         calls: list[dict[str, Any]],
         execution_config: dict[str, Any],
+        num_validation_retries: int = 0,
         *,
         map_inputs: list[dict] | None = None,
     ) -> list[LLMResult]:
-        """Compile a list of independent LLM calls and execute them as one plan."""
+        """Compile a list of independent LLM calls and execute them as one plan.
+
+        Outputs that a call's ``validation_fn`` rejects are asked for again, all
+        together, as one more plan per retry.
+        """
         execution_config = dict(execution_config)
         policy = ExecutionPolicy.from_config(execution_config)
         if policy.target is ExecutionTarget.PROVIDER_BATCH:
@@ -442,7 +616,6 @@ class APIWrapper(object):
                         "LiteLLM provider"
                     )
                 execution_config["provider"] = providers.pop()
-                policy = replace(policy, config=execution_config)
             if (
                 execution_config.get("provider", "openai")
                 not in SUPPORTED_LITELLM_BATCH_PROVIDERS
@@ -451,21 +624,35 @@ class APIWrapper(object):
                     "LiteLLM batch execution currently supports provider values "
                     + ", ".join(sorted(SUPPORTED_LITELLM_BATCH_PROVIDERS))
                 )
-        if map_inputs is not None:
-            if not calls:
-                return []
-            if execution_config.get("provider") != "openai":
-                raise ValueError("Resumable maps require an OpenAI-compatible model")
-            kwargs = dict(execution_config.get("provider_kwargs", {}))
-            default_base = (
-                self.default_lm_api_base
-                or litellm.api_base
-                or os.getenv("OPENAI_BASE_URL")
-                or os.getenv("OPENAI_API_BASE")
-            )
-            if default_base:
-                kwargs.setdefault("api_base", default_base)
-            execution_config["provider_kwargs"] = kwargs
+            if calls:
+                # Submit the job where the same op's direct calls would go.
+                execution_config["provider_kwargs"] = {
+                    **endpoint_kwargs(
+                        calls[0]["model"],
+                        calls[0].get("litellm_completion_kwargs") or {},
+                        self.default_lm_api_base,
+                    ),
+                    **(execution_config.get("provider_kwargs") or {}),
+                }
+            if map_inputs is not None:
+                if not calls:
+                    return []
+                execution_config["_resumable"] = True
+                if execution_config["provider"] != "openai":
+                    raise ValueError(
+                        "Resumable maps require an OpenAI-compatible model"
+                    )
+                # Name the endpoint LiteLLM would pick, so that a job is never
+                # resumed against another one.
+                default_base = (
+                    litellm.api_base
+                    or os.getenv("OPENAI_BASE_URL")
+                    or os.getenv("OPENAI_API_BASE")
+                )
+                if default_base:
+                    execution_config["provider_kwargs"].setdefault(
+                        "api_base", default_base
+                    )
             policy = replace(policy, config=execution_config)
         results: list[LLMResult | None] = [None] * len(calls)
         logical_requests: list[LogicalLLMRequest] = []
@@ -480,6 +667,11 @@ class APIWrapper(object):
                     for key, value in call["op_config"].items()
                     if key != "execution"
                 }
+                endpoint = endpoint_kwargs(
+                    call["model"],
+                    call.get("litellm_completion_kwargs") or {},
+                    self.default_lm_api_base,
+                )
                 key = cache_key(
                     call["model"],
                     call["op_type"],
@@ -488,7 +680,13 @@ class APIWrapper(object):
                     None,
                     self.runner.config.get("system_prompt", {}),
                     cache_op_config,
-                    api_base=execution_config.get("provider_kwargs", {}).get("api_base"),
+                    # Resumable maps may name their own gateway, whose answers
+                    # must not be mixed with those of the default endpoint.
+                    api_base=(
+                        endpoint.get("api_base") or endpoint.get("base_url")
+                        if map_inputs is None
+                        else execution_config["provider_kwargs"].get("api_base")
+                    ),
                 )
                 # Resume must see the original inputs, even after cache eviction
                 # or a successful chunk from an earlier invocation.
@@ -506,7 +704,12 @@ class APIWrapper(object):
                         model=call["model"],
                         messages=call["messages"],
                         output_schema=call["output_schema"],
-                        inference_parameters=call.get("litellm_completion_kwargs", {}),
+                        inference_parameters=self._prepare_completion_kwargs(
+                            call["model"],
+                            call.get("litellm_completion_kwargs"),
+                            op_config=call["op_config"],
+                            endpoint=endpoint,
+                        ),
                         metadata={
                             "op_type": call["op_type"],
                             "op_config": call["op_config"],
@@ -515,8 +718,8 @@ class APIWrapper(object):
                 )
                 pending.append((index, key, call["model"]))
 
-        if logical_requests:
-            plan = compile_execution_plan(
+        def compile_plan() -> PhysicalExecutionPlan:
+            return compile_execution_plan(
                 logical_requests,
                 policy,
                 lambda request, selected_policy: self._build_completion_request(
@@ -529,9 +732,36 @@ class APIWrapper(object):
                     selected_policy.config,
                 ),
             )
-            if map_inputs is not None:
-                return self._run_batch_map(plan, map_inputs, pending)
-            effective_target, physical_results = execute_plan(plan)
+
+        if map_inputs is not None:
+            return self._run_batch_map(compile_plan(), map_inputs, pending)
+
+        attempts_path = None
+        if policy.target is not ExecutionTarget.DIRECT and any(
+            calls[index].get("validation_fn") for index, _, _ in pending
+        ):
+            # Jobs are replayed from disk. When an earlier run used up its
+            # validation retries, its answers must not be replayed as well.
+            attempts_path = (
+                Path(execution_config.get("work_dir", ".docetl/batches"))
+                / f"attempts-{compile_plan().plan_id}"
+            )
+            if attempts_path.exists():
+                execution_config["_attempt"] = int(attempts_path.read_text())
+                policy = replace(policy, config=execution_config)
+
+        costs = [0.0] * len(calls)
+        accepted: list[tuple[str, ModelResponse]] = []
+        for round_number in range(num_validation_retries + 1):
+            if not logical_requests:
+                break
+            if round_number:
+                self.runner.console.log(
+                    f"[yellow]Asking again for {len(logical_requests)} output(s) that "
+                    f"failed validation (retry {round_number}/"
+                    f"{num_validation_retries})[/yellow]"
+                )
+            effective_target, physical_results = execute_plan(compile_plan())
             # completion_cost prices synchronous calls. Apply the batch discount
             # only where it is published and uniform (OpenAI's 50%); self-hosted
             # vLLM has no per-token price at all.
@@ -546,32 +776,76 @@ class APIWrapper(object):
                 multiplier = 0.5
             else:
                 multiplier = 1.0
-            with cache as c:
-                for (index, key, model), physical_result in zip(
-                    pending, physical_results
-                ):
-                    if (
-                        physical_result.error is not None
-                        or physical_result.response is None
-                        or (
-                            physical_result.status_code is not None
-                            and not 200 <= physical_result.status_code < 300
-                        )
-                    ):
-                        results[index] = LLMResult(
-                            response=None, total_cost=0.0, validated=False
-                        )
-                        continue
-                    response = ModelResponse(**physical_result.response)
-                    estimated_cost = completion_cost(response) * multiplier
-                    setattr(response, "_completion_cost", estimated_cost)
-                    self._track_token_usage(model, response)
-                    c.set(key, response)
-                    results[index] = LLMResult(
-                        response=response,
-                        total_cost=estimated_cost,
-                        validated=True,
+            invalid_requests = []
+            invalid_pending = []
+            for request, (index, key, model), physical_result in zip(
+                logical_requests, pending, physical_results
+            ):
+                if (
+                    physical_result.error is not None
+                    or physical_result.response is None
+                    or (
+                        physical_result.status_code is not None
+                        and not 200 <= physical_result.status_code < 300
                     )
+                ):
+                    results[index] = LLMResult(
+                        response=None, total_cost=costs[index], validated=False
+                    )
+                    continue
+                response = ModelResponse(**physical_result.response)
+                estimated_cost = completion_cost(response) * multiplier
+                setattr(response, "_completion_cost", estimated_cost)
+                self._track_token_usage(model, response)
+                costs[index] += estimated_cost
+                validation_fn = calls[index].get("validation_fn")
+                if validation_fn is not None:
+                    try:
+                        output, valid = validation_fn(response)
+                    except InvalidOutputError as exc:
+                        output, valid = exc.output, False
+                    if not valid:
+                        results[index] = LLMResult(
+                            response=None, total_cost=costs[index], validated=False
+                        )
+                        invalid_requests.append(
+                            replace(
+                                request,
+                                messages=[
+                                    *request.messages,
+                                    # Names, not addresses, so that a rerun
+                                    # compiles the same retry.
+                                    *validation_feedback(
+                                        output,
+                                        [
+                                            (
+                                                getattr(rule, "__name__", "rule")
+                                                if callable(rule)
+                                                else rule
+                                            )
+                                            for rule in request.metadata["op_config"][
+                                                "validate"
+                                            ]
+                                        ],
+                                    ),
+                                ],
+                            )
+                        )
+                        invalid_pending.append((index, key, model))
+                        continue
+                accepted.append((key, response))
+                results[index] = LLMResult(
+                    response=response, total_cost=costs[index], validated=True
+                )
+            logical_requests, pending = invalid_requests, invalid_pending
+
+        if logical_requests and attempts_path is not None:
+            atomic_write(attempts_path, str(execution_config.get("_attempt", 0) + 1))
+        # Cache only after the last round: a run stopped between rounds then
+        # compiles the same plans again and resumes their jobs.
+        with cache as c:
+            for key, response in accepted:
+                c.set(key, response)
 
         return [
             (
@@ -724,9 +998,11 @@ class APIWrapper(object):
         verbose: bool = False,
         bypass_cache: bool = False,
         initial_result: Any | None = None,
-        litellm_completion_kwargs: dict[str, Any] = {},
-        op_config: dict[str, Any] = {},
+        litellm_completion_kwargs: dict[str, Any] | None = None,
+        op_config: dict[str, Any] | None = None,
         agent_config: Any | None = None,
+        parallel_session_id: str | None = None,
+        endpoint: dict[str, str] | None = None,
     ) -> LLMResult:
         """
         Cached version of the call_llm function.
@@ -752,7 +1028,10 @@ class APIWrapper(object):
         Returns:
             LLMResult: The response from _call_llm_with_cache.
         """
-        # Determine output mode using central enum
+        op_config = op_config or {}
+        litellm_completion_kwargs = dict(litellm_completion_kwargs or {})
+        messages = list(messages)
+
         output_mode_str = op_config.get("output", {}).get(
             "mode", OutputMode.TOOLS.value
         )
@@ -771,9 +1050,13 @@ class APIWrapper(object):
         ):
             model = "azure/" + model
 
-        # Pop off temperature if it's gpt-5 in the model name
-        if "gpt-5" in model:
-            litellm_completion_kwargs.pop("temperature", None)
+        original_kwargs = dict(litellm_completion_kwargs or {})
+        resolved_endpoint = (
+            endpoint
+            if endpoint is not None
+            else endpoint_kwargs(model, original_kwargs, self.default_lm_api_base)
+        )
+        litellm_completion_kwargs = _request_kwargs(original_kwargs, resolved_endpoint)
 
         total_cost = 0.0
         validated = False
@@ -794,6 +1077,7 @@ class APIWrapper(object):
                         op_config=op_config,
                         use_structured_output=use_structured_output,
                         agent_config=agent_config,
+                        parallel_session_id=parallel_session_id,
                     )
                     if isinstance(response, ModelResponse):
                         total_cost += completion_cost(response)
@@ -849,13 +1133,11 @@ class APIWrapper(object):
                             "llm_tokens", weight=approx_num_tokens
                         )
 
-                        # Pop off temperature if it's gpt-5 in the model name
                         gleaning_model = gleaning_config.get("model", model)
-                        validator_kwargs = litellm_completion_kwargs.copy()
-                        if "gpt-5" in gleaning_model:
-                            validator_kwargs.pop("temperature", None)
+                        validator_kwargs = self._prepare_completion_kwargs(
+                            gleaning_model, original_kwargs
+                        )
 
-                        # Get params for should refine
                         should_refine_params = {
                             "type": "object",
                             "properties": {
@@ -867,18 +1149,7 @@ class APIWrapper(object):
                         if "gemini" not in gleaning_model:
                             should_refine_params["additionalProperties"] = False
 
-                        # Add extra kwargs
-                        extra_kwargs = {}
-                        if self.default_lm_api_base:
-                            extra_kwargs["api_base"] = self.default_lm_api_base
-                        if is_snowflake(gleaning_model):
-                            extra_kwargs["allowed_openai_params"] = [
-                                "tools",
-                                "tool_choice",
-                            ]
 
-                        # Use router if available (for fallback models), otherwise use direct completion
-                        # When using router, ensure gleaning model is tried first, then fallback models
                         if self.router and self.fallback_models_config:
                             completion_fn = self._get_router_with_operation_model(
                                 gleaning_model
@@ -907,7 +1178,6 @@ class APIWrapper(object):
                             ],
                             tool_choice="required",
                             **validator_kwargs,
-                            **extra_kwargs,
                         )
                         total_cost += completion_cost(validator_response)
                         self._track_token_usage(gleaning_model, validator_response)
@@ -949,6 +1219,7 @@ class APIWrapper(object):
                             op_config=op_config,
                             use_structured_output=use_structured_output,
                             agent_config=agent_config,
+                            parallel_session_id=parallel_session_id,
                         )
                         parsed_output = self.parse_llm_response(
                             response, output_schema, tools, False, use_structured_output
@@ -979,18 +1250,7 @@ class APIWrapper(object):
                             break
 
                         # Append the validation result to messages
-                        messages.append(
-                            {
-                                "role": "assistant",
-                                "content": json.dumps(parsed_output),
-                            }
-                        )
-                        messages.append(
-                            {
-                                "role": "user",
-                                "content": f"Your output {parsed_output} either failed to match my specified schema or failed one or more of the following validation rules: {str(val_rule)}\n\nPlease try again.",
-                            }
-                        )
+                        messages.extend(validation_feedback(parsed_output, val_rule))
                         self.runner.console.log(
                             f"[bold red]Validation failed:[/bold red] {val_rule}\n"
                             f"\t[yellow]Output:[/yellow] {parsed_output}\n"
@@ -1009,6 +1269,7 @@ class APIWrapper(object):
                             op_config=op_config,
                             use_structured_output=use_structured_output,
                             agent_config=agent_config,
+                            parallel_session_id=parallel_session_id,
                         )
                         if isinstance(response, ModelResponse):
                             total_cost += completion_cost(response)
@@ -1041,8 +1302,8 @@ class APIWrapper(object):
         verbose: bool = False,
         bypass_cache: bool = False,
         initial_result: Any | None = None,
-        litellm_completion_kwargs: dict[str, Any] = {},
-        op_config: dict[str, Any] = {},
+        litellm_completion_kwargs: dict[str, Any] | None = None,
+        op_config: dict[str, Any] | None = None,
         agent_config: Any | None = None,
     ) -> LLMResult:
         """
@@ -1069,7 +1330,9 @@ class APIWrapper(object):
         Raises:
             TimeoutError: If the call times out after retrying.
         """
-        # Determine output mode using central enum
+        op_config = op_config or {}
+        litellm_completion_kwargs = dict(litellm_completion_kwargs or {})
+
         output_mode_str = op_config.get("output", {}).get(
             "mode", OutputMode.TOOLS.value
         )
@@ -1090,6 +1353,9 @@ class APIWrapper(object):
         if agent_config is not None and not getattr(agent_config, "cache", False):
             bypass_cache = True
 
+        endpoint = endpoint_kwargs(
+            model, litellm_completion_kwargs, self.default_lm_api_base
+        )
         key = cache_key(
             model,
             op_type,
@@ -1098,10 +1364,12 @@ class APIWrapper(object):
             scratchpad,
             self.runner.config.get("system_prompt", {}),
             op_config,
-            api_base=self.default_lm_api_base or litellm_completion_kwargs.get("api_base")
-            or litellm_completion_kwargs.get("base_url"),
+            api_base=endpoint.get("api_base") or endpoint.get("base_url"),
         )
 
+        # Own research identity outside validation and timeout/connection retries.
+        # Pass it explicitly because timeout() executes work in another thread.
+        parallel_session_id = str(uuid.uuid4()) if agent_config is not None else None
         max_retries = max_retries_per_timeout
         attempt = 0
         rate_limited_attempt = 0
@@ -1123,6 +1391,8 @@ class APIWrapper(object):
                     litellm_completion_kwargs=litellm_completion_kwargs,
                     op_config=op_config,
                     agent_config=agent_config,
+                    parallel_session_id=parallel_session_id,
+                    endpoint=endpoint,
                 )
                 # Log input and output if verbose
                 if verbose:
@@ -1187,10 +1457,11 @@ class APIWrapper(object):
         output_schema: dict[str, str],
         tools: str | None = None,
         scratchpad: str | None = None,
-        litellm_completion_kwargs: dict[str, Any] = {},
-        op_config: dict[str, Any] = {},
+        litellm_completion_kwargs: dict[str, Any] | None = None,
+        op_config: dict[str, Any] | None = None,
         use_structured_output: bool = False,
         agent_config: Any | None = None,
+        parallel_session_id: str | None = None,
     ) -> Any:
         """
         Make an LLM call with caching.
@@ -1377,14 +1648,10 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
         if self.runner.is_cancelled:
             raise asyncio.CancelledError("Operation was cancelled")
 
-        extra_litellm_kwargs = {}
-        extra_litellm_kwargs.update(litellm_completion_kwargs)
-        if "n" in op_config.get("output", {}).keys():
-            extra_litellm_kwargs["n"] = op_config["output"]["n"]
-        if is_snowflake(model):
-            extra_litellm_kwargs["allowed_openai_params"] = ["tools", "tool_choice"]
-        if self.default_lm_api_base:
-            extra_litellm_kwargs["api_base"] = self.default_lm_api_base
+        op_config = op_config or {}
+        extra_litellm_kwargs = self._prepare_completion_kwargs(
+            model, litellm_completion_kwargs, op_config=op_config
+        )
 
         if agent_config is not None:
             return run_openai_agent(
@@ -1394,22 +1661,16 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
                 messages=messages,
                 output_schema=output_schema,
                 agent_config=agent_config,
+                parallel_session_id=parallel_session_id,
                 system_prompt=system_prompt,
                 scratchpad=scratchpad,
                 litellm_completion_kwargs=extra_litellm_kwargs,
             )
 
-        # Use router if available (for fallback models), otherwise use direct completion
-        # When using router, ensure operation's model is tried first, then fallback models
         if self.router and self.fallback_models_config:
-            # Build model list with operation's model first, then fallback models
             completion_fn = self._get_router_with_operation_model(model)
         else:
             completion_fn = completion
-
-        # Pop off temperature if it's gpt-5 in the model name
-        if "gpt-5" in model:
-            extra_litellm_kwargs.pop("temperature", None)
 
         if use_structured_output:
             try:
@@ -1455,7 +1716,7 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
         *,
         system_prompt: str | None = None,
         top_logprobs: int | None = None,
-        litellm_completion_kwargs: dict[str, Any] = {},
+        litellm_completion_kwargs: dict[str, Any] | None = None,
     ) -> "tuple[Any, float]":
         """
         Single-token categorical classification with a calibrated confidence.
@@ -1484,7 +1745,7 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
         *,
         system_prompt: str | None = None,
         top_logprobs: int | None = None,
-        litellm_completion_kwargs: dict[str, Any] = {},
+        litellm_completion_kwargs: dict[str, Any] | None = None,
     ) -> "tuple[Any, float, float]":
         """
         Like :meth:`classify_with_logprob` but also returns the call's cost.
@@ -1543,12 +1804,12 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
             else min(max(len(labels) + 4, 10), 20)
         )
 
-        extra = dict(litellm_completion_kwargs)
-        extra.setdefault("temperature", 0)
-        if "gpt-5" in model:
-            extra.pop("temperature", None)
-        if self.default_lm_api_base and "api_base" not in extra:
-            extra["api_base"] = self.default_lm_api_base
+        extra = self._prepare_completion_kwargs(
+            model,
+            litellm_completion_kwargs,
+            default_temperature=0,
+            include_snowflake_tools=False,
+        )
 
         self.runner.blocking_acquire("llm_call", weight=1)
         if self.runner.is_cancelled:
@@ -1574,6 +1835,249 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
         self._track_token_usage(model, response)
         label, prob = self._parse_logprob_response(response, token_to_label)
         return label, prob, cost
+
+    def call_decision_model(
+        self,
+        model: str,
+        state: Any,
+        questions: dict[str, dict[str, Any]],
+        *,
+        timeout_seconds: int = 120,
+        bypass_cache: bool = False,
+        extra_kwargs: dict[str, Any] | None = None,
+    ) -> "tuple[dict[str, dict[str, Any]], float]":
+        """Call a decision / System One model via ``litellm.systemone``.
+
+        Handles DocETL disk caching, rate limiting, cancellation, token usage
+        tracking, and cost accounting. Returns ``(answers_by_key, cost)`` where
+        each entry in ``answers_by_key`` is a plain dict normalized from the
+        LiteLLM ``DecisionsResponse`` answer object.
+        """
+        # Rows can carry values JSON cannot encode (datetime, numpy scalars,
+        # sets, ...). Normalize once so the request body matches what the
+        # cache key and token estimate below are computed from.
+        state = json.loads(json.dumps(state, default=str))
+
+        options = extra_kwargs or {}
+        call_kwargs = _request_kwargs(
+            options, endpoint_kwargs(model, options, self.default_lm_api_base)
+        )
+        # Allow callers to override timeout in extra_kwargs without colliding
+        # with the explicit timeout= argument, and keep timeout out of the cache key.
+        override_timeout = call_kwargs.pop("timeout", None)
+        effective_timeout = (
+            override_timeout if override_timeout is not None else timeout_seconds
+        )
+
+        cache_material = {
+            "v": 1,
+            "model": model,
+            "state": state,
+            "questions": questions,
+            "extra_kwargs": {
+                k: v for k, v in call_kwargs.items() if k not in ("api_key",)
+            },
+        }
+        key = (
+            "decision:"
+            + hashlib.sha256(
+                json.dumps(cache_material, sort_keys=True, default=str).encode()
+            ).hexdigest()
+        )
+
+        if not bypass_cache:
+            with cache as c:
+                cached = c.get(key)
+            if cached is not None:
+                # A cache hit made no API call, so it costs nothing (matches
+                # call_llm).
+                return cached[0], 0.0
+
+        systemone_fn = _get_litellm_systemone()
+        approx_num_tokens = max(
+            1,
+            approx_count_tokens(
+                [
+                    {
+                        "content": json.dumps(
+                            {"state": state, "questions": questions}, default=str
+                        )
+                    }
+                ]
+            ),
+        )
+        attempt = 0
+        while True:
+            self.runner.blocking_acquire("llm_call", weight=1)
+            self.runner.blocking_acquire("llm_tokens", weight=approx_num_tokens)
+            if self.runner.is_cancelled:
+                raise asyncio.CancelledError("Operation was cancelled")
+
+            try:
+                response = systemone_fn(
+                    model=model,
+                    state=state,
+                    questions=questions,
+                    timeout=effective_timeout,
+                    **call_kwargs,
+                )
+                break
+            except (
+                RateLimitError,
+                Timeout,
+                APIConnectionError,
+                ServiceUnavailableError,
+            ) as e:
+                # Transient: retry a bounded number of times (as call_llm
+                # does) instead of failing the whole operation on one 429.
+                if attempt >= _DECISION_MAX_RETRIES:
+                    _raise_with_provider_hint(model, e)
+                    raise
+                if isinstance(e, RateLimitError):
+                    sleep_time = min(4 * (2**attempt), 120)
+                else:
+                    sleep_time = 1
+                console = getattr(self.runner, "console", None)
+                if console is not None:
+                    console.log(
+                        f"[yellow]Decision call to {model} failed with "
+                        f"{type(e).__name__}; retrying in {sleep_time}s "
+                        f"(attempt {attempt + 1}/{_DECISION_MAX_RETRIES})...[/yellow]"
+                    )
+                time.sleep(sleep_time)
+                attempt += 1
+            except Exception as e:
+                _raise_with_provider_hint(model, e)
+                raise
+
+        cost = 0.0
+        hidden_params = getattr(response, "_hidden_params", None)
+        if (
+            isinstance(hidden_params, dict)
+            and hidden_params.get("response_cost") is not None
+        ):
+            cost = float(hidden_params["response_cost"])
+        else:
+            resp_model = (
+                response.get("model")
+                if isinstance(response, dict)
+                else getattr(response, "model", None)
+            )
+            from litellm import completion_cost as litellm_completion_cost
+
+            for candidate_model in (model, resp_model):
+                if not candidate_model:
+                    continue
+                try:
+                    cost = float(
+                        litellm_completion_cost(
+                            completion_response=response, model=candidate_model
+                        )
+                    )
+                    if cost > 0:
+                        break
+                except Exception:
+                    continue
+            if cost == 0.0:
+                try:
+                    cost = float(completion_cost(response))
+                except Exception:
+                    cost = 0.0
+
+        self._track_token_usage(model, response)
+
+        raw_answers = (
+            response.get("answers", {})
+            if isinstance(response, dict)
+            else getattr(response, "answers", {}) or {}
+        )
+        answers: dict[str, dict[str, Any]] = {}
+        for q_name, ans in raw_answers.items():
+            if hasattr(ans, "model_dump"):
+                answers[q_name] = ans.model_dump()
+            elif isinstance(ans, dict):
+                answers[q_name] = dict(ans)
+            else:
+                answers[q_name] = dict(vars(ans))
+
+        # Refuse (and never cache) a response that skips a question, so
+        # callers cannot mistake a missing answer for a decision.
+        missing = [q_name for q_name in questions if q_name not in answers]
+        if missing:
+            raise ValueError(
+                f"Decision model {model!r} returned no answer for question(s) "
+                f"{missing!r}; got answers for {sorted(answers)!r}"
+            )
+        # Likewise for an answer of the wrong type (e.g. a ``choice`` answer
+        # to a ``noul`` question): caching it would make every re-run fail on
+        # the same entry until the cache is bypassed.
+        for q_name, q in questions.items():
+            q_type = q.get("type")
+            if not q_type:
+                continue
+            val = answers[q_name].get(q_type)
+            if val is None:
+                raise ValueError(
+                    f"Decision model {model!r} returned no {q_type!r} answer "
+                    f"for question {q_name!r}; got {answers[q_name]!r}"
+                )
+            if q_type in ("noul", "score"):
+                if isinstance(val, bool):
+                    raise ValueError(
+                        f"Decision model {model!r} returned invalid {q_type!r} "
+                        f"value {val!r} for question {q_name!r}"
+                    )
+                try:
+                    num = float(val)
+                except (TypeError, ValueError) as e:
+                    raise ValueError(
+                        f"Decision model {model!r} returned non-numeric {q_type!r} "
+                        f"value {val!r} for question {q_name!r}"
+                    ) from e
+                if not math.isfinite(num):
+                    raise ValueError(
+                        f"Decision model {model!r} returned non-finite {q_type!r} "
+                        f"value {val!r} for question {q_name!r}"
+                    )
+
+        result = (answers, cost)
+        if not bypass_cache:
+            with cache as c:
+                c.set(key, result)
+        return result
+
+    def classify_with_decision_model_with_cost(
+        self,
+        model: str,
+        state: Any,
+        *,
+        instructions: str = DEFAULT_DECISION_NOUL_INSTRUCTIONS,
+        positive_label: Any = True,
+        negative_label: Any = False,
+        threshold: float = 0.5,
+        timeout_seconds: int = 120,
+        bypass_cache: bool = False,
+        extra_kwargs: dict[str, Any] | None = None,
+    ) -> "tuple[Any, float, float]":
+        """Binary decision helper returning ``(label, p_pos, cost)`` via a
+        single ``noul`` question on a decision model."""
+        answers, cost = self.call_decision_model(
+            model,
+            state,
+            {"decision": {"type": "noul", "instructions": instructions}},
+            timeout_seconds=timeout_seconds,
+            bypass_cache=bypass_cache,
+            extra_kwargs=extra_kwargs,
+        )
+        ans = answers.get("decision", {})
+        if "noul" not in ans:
+            raise ValueError(
+                f"Decision model {model!r} did not return a 'noul' probability; "
+                f"got {ans!r}"
+            )
+        p_pos = float(ans["noul"])
+        label = positive_label if p_pos >= threshold else negative_label
+        return label, p_pos, cost
 
     @staticmethod
     def _parse_logprob_response(
@@ -1642,7 +2146,7 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
     def parse_llm_response(
         self,
         response: Any,
-        schema: dict[str, Any] = {},
+        schema: dict[str, Any] | None = None,
         tools: list[dict[str, str]] | None = None,
         manually_fix_errors: bool = False,
         use_structured_output: bool = False,
@@ -1651,6 +2155,7 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
         Parse the response from a language model.
         This function extracts the tool calls from the LLM response and returns the arguments
         """
+        schema = schema or {}
         try:
             if not response:
                 raise InvalidOutputError("No response from LLM", [{}], schema, [], [])
@@ -1683,7 +2188,7 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
     def _parse_llm_response_helper(
         self,
         response: Any,
-        schema: dict[str, Any] = {},
+        schema: dict[str, Any] | None = None,
         tools: list[dict[str, str]] | None = None,
         index: int = 0,
         use_structured_output: bool = False,
@@ -1706,6 +2211,7 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
         Raises:
             InvalidOutputError: If the response is not valid.
         """
+        schema = schema or {}
         # Handle structured output mode
         if use_structured_output:
             # Raw assistant content

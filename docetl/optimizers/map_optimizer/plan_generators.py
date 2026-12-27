@@ -215,7 +215,7 @@ class PlanGenerator:
             split_key,
             content_key,
             info_extraction_prompt if peripheral_configs[-1][1] else None,
-            "gpt-4o-mini",
+            "gpt-6-luna",
             header_extraction_prompt,
             header_output_schema,
         )
@@ -312,7 +312,7 @@ class PlanGenerator:
                         split_key,
                         content_key,
                         info_extraction_prompt if peripheral_config[1] else None,
-                        self.config.get("default_model", "gpt-4o-mini"),
+                        self.config.get("default_model", "gpt-6-luna"),
                         header_extraction_prompt,
                         header_output_schema,
                     )

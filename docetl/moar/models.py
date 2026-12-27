@@ -12,7 +12,7 @@ PROVIDER_MODELS = {
         "gpt-4.1-mini",
         "gpt-4.1-nano",
         "gpt-4o",
-        "gpt-4o-mini",
+        "gpt-6-luna",
     ],
     "ANTHROPIC_API_KEY": [
         "anthropic/claude-sonnet-4-6",
@@ -40,7 +40,7 @@ PROVIDER_MODELS = {
 }
 
 AGENT_MODEL_PREFERENCE = [
-    ("OPENAI_API_KEY", "gpt-4.1"),
+    ("OPENAI_API_KEY", "gpt-6-luna"),
     ("ANTHROPIC_API_KEY", "anthropic/claude-sonnet-4-6"),
     ("GEMINI_API_KEY", "gemini/gemini-2.5-pro"),
     ("AZURE_API_KEY", "azure/gpt-4.1"),

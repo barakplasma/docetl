@@ -1,7 +1,16 @@
 import { createAzure } from "@ai-sdk/azure";
-import { streamText, tool, CoreMessage } from "ai";
+import {
+  convertToModelMessages,
+  getToolName,
+  isStepCount,
+  isToolUIPart,
+  streamText,
+  tool,
+  type UIMessage,
+} from "ai";
 import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
+import { chatStreamResponse } from "@/lib/chatResponse";
 // Modal JavaScript SDK - see https://modal-labs.github.io/libmodal/ for documentation
 import { ModalClient } from "modal";
 
@@ -238,22 +247,6 @@ except Exception as e:
   }
 }
 
-interface ToolInvocation {
-  toolName: string;
-  toolCallId: string;
-  state?: string;
-  args?: Record<string, unknown>;
-  result?: unknown;
-}
-
-interface ChatMessage {
-  role: "user" | "assistant" | "system" | "tool";
-  content: string;
-  toolInvocations?: ToolInvocation[];
-  experimental_attachments?: unknown[];
-  [key: string]: unknown; // Allow additional fields from AI SDK
-}
-
 // Track search API calls per session (in-memory, resets on server restart)
 // In production, consider using Redis or a database for persistence
 const searchCounts = new Map<string, number>();
@@ -287,7 +280,7 @@ const createSearchInternetTool = (
   tool({
     description:
       "Discover new sources with Tavily. Returns up to 20 URLs per search. **IMMEDIATELY SCRAPE THESE URLs WITH execute_code AFTER CALLING THIS!** ONLY use 'search' mode (1 credit). Avoid crawl (3 credits) and map (2 credits) - use execute_code to extract links instead. Budget: ~15 credits per session.",
-    parameters: z.object({
+    inputSchema: z.object({
       query: z
         .string()
         .describe(
@@ -543,7 +536,7 @@ PDF HANDLING:
 ERROR REPORTING:
 - Use try/except and print error messages
 - Always finish with dataset stats so agent can decide next steps`,
-    parameters: z.object({
+    inputSchema: z.object({
       code: z.string().describe("The Python code to execute"),
       description: z
         .string()
@@ -571,7 +564,7 @@ ERROR REPORTING:
 const createReadJsonTool = (sessionId: string) =>
   tool({
     description: `Read a JSON file from the Modal volume. Use this to check the current state of the dataset being collected. The default filepath is /data/${sessionId}.json.`,
-    parameters: z.object({
+    inputSchema: z.object({
       filepath: z
         .string()
         .default(`/data/${sessionId}.json`)
@@ -601,7 +594,7 @@ const createReadJsonTool = (sessionId: string) =>
   });
 
 export async function POST(req: Request) {
-  let messages: ChatMessage[] = [];
+  let messages: UIMessage[] = [];
   let schema: string | undefined = undefined;
   let sessionId: string | undefined = undefined;
   let namespace: string | null = null;
@@ -619,50 +612,13 @@ export async function POST(req: Request) {
     console.log(`[Scraper] Request for session ${sessionId}`);
     console.log(`[Scraper] Message count: ${messages.length}`);
     
-    // Clean up messages: remove tool invocations in "call" state without results
-    // The AI SDK requires that tool invocations either have results or be properly formatted
-    const cleanedMessages = messages.map((message) => {
-      if (!message.toolInvocations || message.toolInvocations.length === 0) {
-        return message;
-      }
-
-      // Filter out incomplete tool invocations (state: "call" without result)
-      const validToolInvocations = message.toolInvocations.filter(
-        (inv) => inv.state !== "call" || inv.result !== undefined
-      );
-
-      // If all tool invocations were filtered out, remove the toolInvocations field
-      if (validToolInvocations.length === 0) {
-        const { toolInvocations, ...rest } = message;
-        return rest;
-      }
-
-      return {
-        ...message,
-        toolInvocations: validToolInvocations,
-      };
-    });
-    
-    const toolCallMessages = cleanedMessages.filter(
-      (m) => Array.isArray(m.toolInvocations) && m.toolInvocations.length > 0
+    const previousTools = messages.flatMap((message) =>
+      message.parts.filter(isToolUIPart).map(getToolName)
     );
-    const totalToolCalls = toolCallMessages.reduce(
-      (sum, m) => sum + (Array.isArray(m.toolInvocations) ? m.toolInvocations.length : 0),
-      0
-    );
-    console.log(
-      `[Scraper] Messages with tool calls: ${toolCallMessages.length}, Total tool calls: ${totalToolCalls}`
-    );
-
-    // Log which tools were called previously
-    if (totalToolCalls > 0) {
-      const toolNames = toolCallMessages.flatMap(
-        (m) => (Array.isArray(m.toolInvocations) ? m.toolInvocations.map((inv) => inv.toolName) : [])
-      );
+    console.log(`[Scraper] Total tool calls: ${previousTools.length}`);
+    if (previousTools.length > 0) {
       console.log(
-        `[Scraper] Previous tools used: ${Array.from(new Set(toolNames)).join(
-          ", "
-        )}`
+        `[Scraper] Previous tools used: ${Array.from(new Set(previousTools)).join(", ")}`
       );
     }
 
@@ -761,19 +717,25 @@ ALWAYS include url and scraped_text fields (the raw article content).`
     : `Keep it simple: url, scraped_text (raw article content), and optionally 1-2 metadata fields like author or date.`
 }`;
 
-    // Use Azure OpenAI - apiVersion defaults to 'v1'
+    // Use Azure OpenAI
     const azure = createAzure({
       apiKey: process.env.AZURE_API_KEY!,
       resourceName: process.env.AZURE_RESOURCE_NAME,
+      apiVersion: "2024-10-01-preview",
+      useDeploymentBasedUrls: true,
     });
 
     // Use GPT-5 as default model
     const modelName = process.env.SCRAPER_AZURE_DEPLOYMENT_NAME || "gpt-4.1";
 
     const result = await streamText({
-      model: azure(modelName),
-      system: systemPrompt,
-      messages: cleanedMessages.filter((m) => m.role !== "system") as CoreMessage[], // Cast to AI SDK message type
+      model: azure.chat(modelName),
+      instructions: systemPrompt,
+      messages: await convertToModelMessages(
+        messages.filter((m) => m.role !== "system"),
+        // A stopped run leaves tool calls without a result, which the API rejects
+        { ignoreIncompleteToolCalls: true }
+      ),
       tools: {
         search_internet: createSearchInternetTool(
           sessionId,
@@ -785,17 +747,17 @@ ALWAYS include url and scraped_text fields (the raw article content).`
         read_json: createReadJsonTool(sessionId),
       },
       temperature: 1,
-      maxSteps: 50,
-      onFinish: async ({ usage }) => {
+      stopWhen: isStepCount(50),
+      onEnd: async ({ usage }) => {
         if (!supabase) return;
 
         const cost =
-          (usage.promptTokens * 2.5) / 1_000_000 +
-          (usage.completionTokens * 10) / 1_000_000;
+          ((usage.inputTokens ?? 0) * 2.5) / 1_000_000 +
+          ((usage.outputTokens ?? 0) * 10) / 1_000_000;
 
         try {
           const { error } = await supabase.from("frontend_ai_requests").insert({
-            messages: cleanedMessages,
+            messages,
             namespace: namespace || sessionId, // Use sessionId as namespace if not provided
             cost,
             source: source || "scraper",
@@ -812,7 +774,7 @@ ALWAYS include url and scraped_text fields (the raw article content).`
       },
     });
 
-    return result.toDataStreamResponse();
+    return chatStreamResponse(result.stream);
   } catch (error) {
     console.error("Scraper API error:", error);
 

@@ -251,7 +251,7 @@ def test_cancellation_after_upload_preserves_upload(
 
 
 def test_ambiguous_submission_has_no_hidden_sdk_retry(tmp_path, monkeypatch):
-    from litellm.llms.openai import openai as provider_module
+    from litellm.llms.openai import workload_identity
 
     seen = []
     waits = []
@@ -281,11 +281,10 @@ def test_ambiguous_submission_has_no_hidden_sdk_retry(tmp_path, monkeypatch):
         pytest.fail(f"Unexpected provider request {request.method} {request.url.path}")
 
     def make_client(**kwargs):
-        return OpenAI(
-            http_client=httpx.Client(transport=httpx.MockTransport(handler)), **kwargs
-        )
+        kwargs["http_client"] = httpx.Client(transport=httpx.MockTransport(handler))
+        return OpenAI(**kwargs)
 
-    monkeypatch.setattr(provider_module, "OpenAI", make_client)
+    monkeypatch.setattr(workload_identity, "OpenAI", make_client)
     monkeypatch.setattr(
         batch._ResilientProviderCalls, "wait", lambda self, delay: waits.append(delay)
     )

@@ -34,7 +34,7 @@ def _response_row(custom_id: str, value: str) -> dict:
                 "id": f"completion-{custom_id}",
                 "object": "chat.completion",
                 "created": 0,
-                "model": "gpt-4o-mini",
+                "model": "gpt-6-luna",
                 "choices": [
                     {
                         "index": 0,
@@ -106,8 +106,8 @@ def test_openai_batch_persists_and_orders_results(tmp_path, monkeypatch):
     monkeypatch.setattr(litellm, "file_content", file_content)
 
     requests = [
-        BatchRequest("first", {"model": "gpt-4o-mini", "messages": []}),
-        BatchRequest("second", {"model": "gpt-4o-mini", "messages": []}),
+        BatchRequest("first", {"model": "gpt-6-luna", "messages": []}),
+        BatchRequest("second", {"model": "gpt-6-luna", "messages": []}),
     ]
     config = {"backend": "litellm", "work_dir": str(tmp_path)}
     results = execute_batch(requests, config)
@@ -125,7 +125,7 @@ def test_openai_batch_resumes_existing_provider_job(tmp_path, monkeypatch):
 
     from docetl.execution import batch as batch_module
 
-    requests = [BatchRequest("one", {"model": "gpt-4o-mini", "messages": []})]
+    requests = [BatchRequest("one", {"model": "gpt-6-luna", "messages": []})]
     config = {"backend": "litellm", "work_dir": str(tmp_path)}
     job_dir = batch_module._job_directory(requests, config)
     job_dir.mkdir(parents=True)
@@ -459,7 +459,7 @@ def test_vllm_batch_uses_safe_argv_and_openai_jsonl(tmp_path, monkeypatch):
         },
     )
 
-    assert results[0].body["model"] == "gpt-4o-mini"
+    assert results[0].body["model"] == "gpt-6-luna"
     assert captured["argv"][:2] == ["vllm", "run-batch"]
     assert "--tensor-parallel-size" in captured["argv"]
     assert "--enforce-eager" in captured["argv"]
@@ -536,7 +536,7 @@ def test_map_compiles_one_request_per_row_and_preserves_order(monkeypatch):
     monkeypatch.setattr(runtime_module, "execute_batch", fake_execute_batch)
     runner = DSLRunner(
         {
-            "default_model": "gpt-4o-mini",
+            "default_model": "gpt-6-luna",
             "operations": [],
             "pipeline": {"steps": [], "output": {"path": "/tmp/out.json"}},
         },
@@ -552,7 +552,7 @@ def test_map_compiles_one_request_per_row_and_preserves_order(monkeypatch):
             "execution": {"mode": "batch", "backend": "litellm"},
             "bypass_cache": True,
         },
-        "gpt-4o-mini",
+        "gpt-6-luna",
         2,
     )
 
@@ -584,7 +584,7 @@ def test_map_splits_provider_request_limit(monkeypatch):
     monkeypatch.setattr(runtime_module, "execute_batch", fake_execute_batch)
     runner = DSLRunner(
         {
-            "default_model": "gpt-4o-mini",
+            "default_model": "gpt-6-luna",
             "operations": [],
             "pipeline": {"steps": [], "output": {"path": "/tmp/out.json"}},
         }
@@ -603,7 +603,7 @@ def test_map_splits_provider_request_limit(monkeypatch):
             },
             "bypass_cache": True,
         },
-        "gpt-4o-mini",
+        "gpt-6-luna",
         2,
     )
 
@@ -709,7 +709,7 @@ def test_inferred_unsupported_litellm_batch_provider_is_rejected():
         )
 
 
-@pytest.mark.parametrize("field", ["agent", "gleaning", "validate", "calibrate"])
+@pytest.mark.parametrize("field", ["agent", "gleaning", "calibrate"])
 def test_batch_execution_rejects_multi_round_map_features(field):
     config = {
         "name": "classify",
@@ -721,7 +721,7 @@ def test_batch_execution_rejects_multi_round_map_features(field):
     config[field] = (
         {"num_rounds": 1, "validation_prompt": "check"}
         if field == "gleaning"
-        else ["output['label']"] if field == "validate" else True
+        else True
     )
     with pytest.raises(ValueError, match="cannot yet be combined"):
         MapOperation.schema.model_validate(config)
@@ -731,7 +731,7 @@ def test_execution_compiler_produces_stable_direct_plan():
     request = LogicalLLMRequest(
         request_id="row-1",
         operation_name="classify",
-        model="openai/gpt-4o-mini",
+        model="openai/gpt-6-luna",
         messages=[{"role": "user", "content": "Classify this"}],
         output_schema={"label": "string"},
     )
@@ -766,7 +766,7 @@ def test_direct_execution_uses_same_compiled_map_path(monkeypatch):
     monkeypatch.setattr(litellm, "completion", fake_completion)
     runner = DSLRunner(
         {
-            "default_model": "gpt-4o-mini",
+            "default_model": "gpt-6-luna",
             "operations": [],
             "pipeline": {"steps": [], "output": {"path": "/tmp/out.json"}},
         }
@@ -781,7 +781,7 @@ def test_direct_execution_uses_same_compiled_map_path(monkeypatch):
             "execution": {"mode": "direct", "concurrency": 2},
             "bypass_cache": True,
         },
-        "gpt-4o-mini",
+        "gpt-6-luna",
         2,
     )
 
@@ -792,7 +792,7 @@ def test_direct_execution_uses_same_compiled_map_path(monkeypatch):
         {"text": "two", "label": "B"},
     ]
     assert len(seen) == 2
-    assert {call["model"] for call in seen} == {"gpt-4o-mini"}
+    assert {call["model"] for call in seen} == {"gpt-6-luna"}
 
 
 def test_runtime_reports_direct_target_for_direct_plan(monkeypatch):
@@ -804,7 +804,7 @@ def test_runtime_reports_direct_target_for_direct_plan(monkeypatch):
         lambda **kwargs: _response_row("one", "ok")["response"]["body"],
     )
     policy = ExecutionPolicy.from_config({"mode": "direct"})
-    logical = LogicalLLMRequest("one", "map", "gpt-4o-mini", [], {"label": "string"})
+    logical = LogicalLLMRequest("one", "map", "gpt-6-luna", [], {"label": "string"})
     plan = compile_execution_plan(
         [logical],
         policy,
@@ -838,7 +838,7 @@ def test_reduce_compiles_one_request_per_group(monkeypatch):
     monkeypatch.setattr(runtime_module, "execute_batch", fake_execute_batch)
     runner = DSLRunner(
         {
-            "default_model": "gpt-4o-mini",
+            "default_model": "gpt-6-luna",
             "operations": [],
             "pipeline": {"steps": [], "output": {"path": "/tmp/out.json"}},
         }
@@ -855,7 +855,7 @@ def test_reduce_compiles_one_request_per_group(monkeypatch):
             "enable_observability": True,
             "bypass_cache": True,
         },
-        "gpt-4o-mini",
+        "gpt-6-luna",
         2,
     )
 
@@ -908,7 +908,7 @@ def test_provider_deadline_fallback_is_durable_and_atomic(tmp_path, monkeypatch)
 
     def direct_completion(**kwargs):
         calls["direct"] += 1
-        assert kwargs["model"] == "openai/gpt-4o-mini"
+        assert kwargs["model"] == "openai/gpt-6-luna"
         return _response_row("fallback", "direct winner")["response"]["body"]
 
     monkeypatch.setattr(runtime_module, "execute_batch", timed_out_batch)
@@ -926,7 +926,7 @@ def test_provider_deadline_fallback_is_durable_and_atomic(tmp_path, monkeypatch)
     logical = LogicalLLMRequest(
         "one",
         "classify",
-        "openai/gpt-4o-mini",
+        "openai/gpt-6-luna",
         [{"role": "user", "content": "classify"}],
         {"label": "string"},
     )
@@ -934,7 +934,7 @@ def test_provider_deadline_fallback_is_durable_and_atomic(tmp_path, monkeypatch)
         [logical],
         policy,
         lambda request, selected_policy: {
-            "model": "gpt-4o-mini",
+            "model": "gpt-6-luna",
             "messages": request.messages,
         },
     )
@@ -1058,13 +1058,13 @@ def test_provider_result_wins_before_deadline_without_direct_calls(
         }
     )
     logical = LogicalLLMRequest(
-        "one", "classify", "openai/gpt-4o-mini", [], {"label": "string"}
+        "one", "classify", "openai/gpt-6-luna", [], {"label": "string"}
     )
     plan = compile_execution_plan(
         [logical],
         policy,
         lambda request, selected_policy: {
-            "model": "gpt-4o-mini",
+            "model": "gpt-6-luna",
             "messages": request.messages,
         },
     )
@@ -1120,7 +1120,7 @@ def test_chunk_deadline_falls_back_the_whole_plan(tmp_path, monkeypatch):
         LogicalLLMRequest(
             str(index),
             "classify",
-            "openai/gpt-4o-mini",
+            "openai/gpt-6-luna",
             [{"role": "user", "content": str(index)}],
             {"label": "string"},
         )
@@ -1130,7 +1130,7 @@ def test_chunk_deadline_falls_back_the_whole_plan(tmp_path, monkeypatch):
         logical_requests,
         policy,
         lambda request, selected_policy: {
-            "model": "gpt-4o-mini",
+            "model": "gpt-6-luna",
             "messages": request.messages,
         },
     )
@@ -1175,7 +1175,7 @@ def test_compiled_map_has_explicit_per_row_failure_semantics(
     monkeypatch.setattr(runtime_module, "execute_batch", fake_execute_batch)
     runner = DSLRunner(
         {
-            "default_model": "gpt-4o-mini",
+            "default_model": "gpt-6-luna",
             "operations": [],
             "pipeline": {"steps": [], "output": {"path": "/tmp/out.json"}},
         }
@@ -1191,7 +1191,7 @@ def test_compiled_map_has_explicit_per_row_failure_semantics(
             "skip_on_error": skip_on_error,
             "bypass_cache": True,
         },
-        "gpt-4o-mini",
+        "gpt-6-luna",
         2,
     )
 
@@ -1222,7 +1222,7 @@ def test_execution_policy_does_not_fragment_semantic_llm_cache(tmp_path, monkeyp
     monkeypatch.setattr(api_module, "completion", legacy_completion)
     runner = DSLRunner(
         {
-            "default_model": "gpt-4o-mini",
+            "default_model": "gpt-6-luna",
             "operations": [],
             "pipeline": {"steps": [], "output": {"path": "/tmp/out.json"}},
         }
@@ -1233,7 +1233,7 @@ def test_execution_policy_does_not_fragment_semantic_llm_cache(tmp_path, monkeyp
         "prompt": "Classify {{ input.text }}",
         "output": {"schema": {"label": "string"}},
     }
-    legacy = MapOperation(runner, base_config, "gpt-4o-mini", 1)
+    legacy = MapOperation(runner, base_config, "gpt-6-luna", 1)
     first, _ = legacy.execute([{"text": "one"}])
 
     monkeypatch.setattr(
@@ -1249,7 +1249,7 @@ def test_execution_policy_does_not_fragment_semantic_llm_cache(tmp_path, monkeyp
             **base_config,
             "execution": {"mode": "batch", "backend": "litellm"},
         },
-        "gpt-4o-mini",
+        "gpt-6-luna",
         1,
     )
     second, _ = compiled.execute([{"text": "one"}])
@@ -1292,7 +1292,7 @@ def test_compiled_reduce_preserves_legacy_group_metadata(monkeypatch):
     monkeypatch.setattr(runtime_module, "execute_batch", fake_execute_batch)
     runner = DSLRunner(
         {
-            "default_model": "gpt-4o-mini",
+            "default_model": "gpt-6-luna",
             "operations": [],
             "pipeline": {"steps": [], "output": {"path": "/tmp/out.json"}},
         }
@@ -1312,14 +1312,14 @@ def test_compiled_reduce_preserves_legacy_group_metadata(monkeypatch):
         {"id": 2, "team": "red", "text": "two", "owner": "Bob"},
         {"id": 3, "team": "blue", "text": "three", "owner": "Carol"},
     ]
-    legacy = ReduceOperation(runner, base_config, "gpt-4o-mini", 2)
+    legacy = ReduceOperation(runner, base_config, "gpt-6-luna", 2)
     compiled = ReduceOperation(
         runner,
         {
             **base_config,
             "execution": {"mode": "batch", "backend": "litellm"},
         },
-        "gpt-4o-mini",
+        "gpt-6-luna",
         2,
     )
 
@@ -1329,3 +1329,94 @@ def test_compiled_reduce_preserves_legacy_group_metadata(monkeypatch):
     assert {row["team"]: row for row in compiled_output} == {
         row["team"]: row for row in legacy_output
     }
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        (
+            {"cascade": {"proxy_model": "gpt-6-luna", "target": 0.9}},
+            "cascade",
+        ),
+        ({"decision_model": True}, "execution"),
+    ],
+)
+def test_filter_rejects_paths_that_would_ignore_execution(extra, message):
+    from docetl.operations.filter import FilterOperation
+
+    config = {
+        "name": "keep",
+        "type": "filter",
+        "model": "gpt-6-luna",
+        "prompt": "Keep {{ input.text }}?",
+        "output": {"schema": {"keep": "boolean"}},
+    }
+    FilterOperation.schema.model_validate({**config, **extra})
+    with pytest.raises(ValueError, match=message):
+        FilterOperation.schema.model_validate(
+            {**config, **extra, "execution": {"mode": "direct"}}
+        )
+
+
+@pytest.mark.parametrize("mode", ["direct", "batch"])
+def test_compiled_calls_use_default_api_base_and_share_its_cache(
+    mode, tmp_path, monkeypatch
+):
+    import litellm
+    from diskcache import Cache
+    from litellm import ModelResponse
+
+    import docetl.execution.runtime as runtime_module
+    import docetl.operations.utils.api as api_module
+
+    isolated_cache = Cache(str(tmp_path / "cache"))
+    monkeypatch.setattr(api_module, "cache", isolated_cache)
+    seen = []
+    body = _response_row("request-0", "same")["response"]["body"]
+
+    def fake_completion(**kwargs):
+        seen.append(kwargs["api_base"])
+        return ModelResponse(**body)
+
+    def fake_execute_batch(requests, config):
+        seen.append(config["provider_kwargs"]["api_base"])
+        return [BatchResult(requests[0].custom_id, body, status_code=200)]
+
+    monkeypatch.setattr(litellm, "completion", fake_completion)
+    monkeypatch.setattr(runtime_module, "execute_batch", fake_execute_batch)
+    monkeypatch.setattr(
+        api_module,
+        "completion",
+        lambda **kwargs: pytest.fail("uncompiled call should reuse the cache"),
+    )
+    runner = DSLRunner(
+        {
+            "default_model": "gpt-6-luna",
+            "default_lm_api_base": "http://gateway.internal/v1",
+            "operations": [],
+            "pipeline": {"steps": [], "output": {"path": "/tmp/out.json"}},
+        }
+    )
+    config = {
+        "name": "classify",
+        "type": "map",
+        "prompt": "Classify {{ input.text }}",
+        "output": {"schema": {"label": "string"}},
+    }
+    rows = [{"text": "one"}]
+    compiled = MapOperation(
+        runner, {**config, "execution": {"mode": mode}}, "gpt-6-luna", 1
+    )
+    first, _ = compiled.execute(rows)
+    second, _ = MapOperation(runner, config, "gpt-6-luna", 1).execute(rows)
+
+    assert seen == ["http://gateway.internal/v1"]
+    assert first == second == [{"text": "one", "label": "same"}]
+    isolated_cache.close()
+
+
+def test_gpt_6_luna_turns_reasoning_off_unless_asked(runner):
+    prepare = runner.api._prepare_completion_kwargs
+    assert prepare("openai/gpt-6-luna")["reasoning_effort"] == "none"
+    assert prepare("gpt-6-luna", {"reasoning_effort": "low"})["reasoning_effort"] == "low"
+    assert "reasoning_effort" not in prepare("gpt-4o")

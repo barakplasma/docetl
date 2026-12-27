@@ -151,7 +151,7 @@ class GleaningInstantiateSchema(BaseModel):
     num_rounds: int = Field(
         ..., description="The maximum number of refinement iterations."
     )
-    model: str = Field(default="gpt-4o-mini", description="The LLM model to use.")
+    model: str = Field(default="gpt-6-luna", description="The LLM model to use.")
 
     @field_validator("validation_prompt")
     @classmethod
@@ -188,7 +188,7 @@ class ChangeModelInstantiateSchema(BaseModel):
     Schema for changing model choice in a data processing pipeline.
     """
 
-    model: str = Field(default="gpt-4o-mini", description="The new LLM model to use.")
+    model: str = Field(default="gpt-6-luna", description="The new LLM model to use.")
 
     @classmethod
     def validate_diff_model_in_list(
@@ -229,7 +229,7 @@ class DocSummarizationInstantiateSchema(BaseModel):
         description="Jinja prompt template for summarizing the document. Must reference {{ input.<document_key> }} and preserve information needed by downstream operators.",
     )
     model: str = Field(
-        default="gpt-4o-mini", description="The model to use for summarization."
+        default="gpt-6-luna", description="The model to use for summarization."
     )
 
     @field_validator("prompt")
@@ -383,7 +383,7 @@ class DocCompressionInstantiateSchema(BaseModel):
         description="Plain text instructions for what to extract from the document. NOT a Jinja template - the Extract operator will automatically assemble the document content.",
     )
     model: str = Field(
-        default="gpt-4o-mini", description="The model to use for extraction."
+        default="gpt-6-luna", description="The model to use for extraction."
     )
 
     def validate_document_keys_exists_in_input(self, input_file_path: str) -> None:

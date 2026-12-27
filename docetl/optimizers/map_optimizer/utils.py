@@ -27,8 +27,9 @@ def generate_and_validate_prompt(
     config: dict[str, Any],
     max_threads: int,
     console: Console,
-    inclusion_strings: list = [],
+    inclusion_strings: list | None = None,
 ) -> dict[str, Any]:
+    inclusion_strings = inclusion_strings or []
     max_retries = 3
     attempt = 0
     chat_history = [
@@ -72,7 +73,7 @@ def generate_and_validate_prompt(
             operation_class = get_operation(dummy_op_config["type"])
             operation_class(
                 dummy_op_config,
-                config.get("default_model", "gpt-4o-mini"),
+                config.get("default_model", "gpt-6-luna"),
                 max_threads,
                 console,
             )

@@ -1,24 +1,10 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
-import dynamic from "next/dynamic";
+import { SystemPromptsExplorer } from "@/components/showcase/client-explorers";
 import { Info, Download, FileJson, Loader2, ArrowLeft, Scroll } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-
-// Dynamic import for the prompts explorer component
-const SystemPromptsExplorer = dynamic(
-  () => import("@/components/showcase/system-prompts-explorer"),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex items-center justify-center p-8 text-gray-600">
-        <Loader2 className="h-6 w-6 animate-spin mr-2" />
-        Loading Prompts Explorer...
-      </div>
-    ),
-  }
-);
 
 export const metadata: Metadata = {
   title: "AI System Prompt Engineering Patterns | DocETL",

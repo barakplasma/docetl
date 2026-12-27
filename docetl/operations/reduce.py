@@ -10,7 +10,7 @@ import math
 import random
 import time
 from collections import deque
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 from typing import Any
 
@@ -190,7 +190,7 @@ class ReduceOperation(BaseOperation):
             return self
 
         @model_validator(mode="after")
-        def validate_execution(self):
+        def validate_execution(self) -> Any:
             if self.execution is None:
                 return self
             policy = ExecutionPolicy.from_config(self.execution)
@@ -209,10 +209,6 @@ class ReduceOperation(BaseOperation):
                 for name, value in (
                     ("agent", self.agent),
                     ("gleaning", self.gleaning),
-                    (
-                        "validate",
-                        self.model_extra.get("validate") if self.model_extra else None,
-                    ),
                     ("fold_prompt", self.fold_prompt),
                     ("merge_prompt", self.merge_prompt),
                 )
@@ -246,10 +242,10 @@ class ReduceOperation(BaseOperation):
         self.fold_times = deque(maxlen=self.max_samples)
         self.merge_times = deque(maxlen=self.max_samples)
         self.lock = Lock()
-        self.config["reduce_key"] = (
+        self.reduce_keys: list[str] = (
             [self.config["reduce_key"]]
             if isinstance(self.config["reduce_key"], str)
-            else self.config["reduce_key"]
+            else list(self.config["reduce_key"])
         )
         self.intermediates = {}
         self.lineage_keys = self.config.get("output", {}).get("lineage", [])
@@ -296,9 +292,7 @@ class ReduceOperation(BaseOperation):
                 f"Using gleaning with validation prompt: {self.config.get('gleaning', {}).get('validation_prompt', '')}"
             )
 
-        reduce_keys = self.config["reduce_key"]
-        if isinstance(reduce_keys, str):
-            reduce_keys = [reduce_keys]
+        reduce_keys = self.reduce_keys
         input_schema = self.config.get("input", {}).get("schema", {})
 
         if self.status:
@@ -391,7 +385,6 @@ class ReduceOperation(BaseOperation):
                 executor.submit(process_group, key, group)
                 for key, group in grouped_data
             ]
-            results = []
             total_cost = 0
             for future in rich_as_completed(
                 futures,
@@ -400,17 +393,18 @@ class ReduceOperation(BaseOperation):
                 leave=True,
                 console=self.console,
             ):
-                output, item_cost = future.result()
-                total_cost += item_cost
-                if output is not None:
-                    results.append(output)
+                total_cost += future.result()[1]
+
+        # Keep group order, whichever group finished first.
+        outputs = [future.result()[0] for future in futures]
+        results = [output for output in outputs if output is not None]
 
         if limit_value is not None and len(results) > limit_value:
             results = results[:limit_value]
 
         if self.config.get("persist_intermediates", False):
             for result in results:
-                key = tuple(result[k] for k in self.config["reduce_key"])
+                key = tuple(result[k] for k in self.reduce_keys)
                 if key in self.intermediates:
                     result[f"_{self.config['name']}_intermediates"] = (
                         self.intermediates[key]
@@ -441,7 +435,7 @@ class ReduceOperation(BaseOperation):
         try:
             retrieval_context = self._maybe_build_retrieval_context(
                 {
-                    "reduce_key": dict(zip(self.config["reduce_key"], key)),
+                    "reduce_key": dict(zip(self.reduce_keys, key)),
                     "inputs": group_list,
                 }
             )
@@ -535,7 +529,7 @@ class ReduceOperation(BaseOperation):
             prompt = strict_render(
                 self.config["prompt"],
                 {
-                    "reduce_key": dict(zip(self.config["reduce_key"], key)),
+                    "reduce_key": dict(zip(self.reduce_keys, key)),
                     "inputs": group_list,
                     "retrieval_context": retrieval_context or "",
                 },
@@ -554,10 +548,17 @@ class ReduceOperation(BaseOperation):
                         "litellm_completion_kwargs", {}
                     ),
                     "op_config": self.config,
+                    "validation_fn": (
+                        self.validation_fn if self.config.get("validate") else None
+                    ),
                 }
             )
 
-        llm_results = self.runner.api.call_llm_compiled(calls, self.config["execution"])
+        llm_results = self.runner.api.call_llm_compiled(
+            calls,
+            self.config["execution"],
+            num_validation_retries=self.num_retries_on_validate_failure,
+        )
         structured_mode = (
             self.config.get("output", {}).get("mode")
             == OutputMode.STRUCTURED_OUTPUT.value
@@ -585,7 +586,7 @@ class ReduceOperation(BaseOperation):
                     "A compiled reduce request must produce exactly one output"
                 )
             result = parsed_outputs[0]
-            result.update(dict(zip(self.config["reduce_key"], key)))
+            result.update(dict(zip(self.reduce_keys, key)))
             results.append(
                 self._decorate_reduce_result(
                     result, group_elems, retrieval_context, [prompt]
@@ -637,7 +638,7 @@ class ReduceOperation(BaseOperation):
         embedding_model = value_sampling["embedding_model"]
         query_text = strict_render(
             value_sampling["query_text"],
-            {"reduce_key": dict(zip(self.config["reduce_key"], key))},
+            {"reduce_key": dict(zip(self.reduce_keys, key))},
         )
 
         embeddings, cost = get_embeddings_for_clustering(
@@ -719,12 +720,16 @@ class ReduceOperation(BaseOperation):
                     current_output = fold_results[i] if i < len(fold_results) else None
                     fold_futures.append(
                         executor.submit(
-                            self._increment_fold, key, batch, current_output
+                            self._increment_fold,
+                            key,
+                            batch,
+                            current_output,
+                            retrieval_context=retrieval_context,
                         )
                     )
 
                 new_fold_results = []
-                for future in as_completed(fold_futures):
+                for future in fold_futures:
                     result, prompt, cost = future.result()
                     total_cost += cost
                     prompts.append(prompt)
@@ -735,7 +740,9 @@ class ReduceOperation(BaseOperation):
                                 {
                                     "iter": iter_count,
                                     "intermediate": result,
-                                    "scratchpad": result["updated_scratchpad"],
+                                    # Parallel folds run without a scratchpad, so
+                                    # the LLM output has no updated_scratchpad.
+                                    "scratchpad": result.get("updated_scratchpad"),
                                 }
                             )
                             iter_count += 1
@@ -752,11 +759,13 @@ class ReduceOperation(BaseOperation):
                     for i in range(0, len(fold_results), merge_batch_size):
                         batch = fold_results[i : i + merge_batch_size]
                         merge_futures.append(
-                            executor.submit(self._merge_results, key, batch)
+                            executor.submit(
+                                self._merge_results, key, batch, retrieval_context
+                            )
                         )
 
                     new_results = []
-                    for future in as_completed(merge_futures):
+                    for future in merge_futures:
                         result, prompt, cost = future.result()
                         total_cost += cost
                         prompts.append(prompt)
@@ -793,11 +802,13 @@ class ReduceOperation(BaseOperation):
                 for i in range(0, len(fold_results), merge_batch_size):
                     batch = fold_results[i : i + merge_batch_size]
                     merge_futures.append(
-                        executor.submit(self._merge_results, key, batch)
+                        executor.submit(
+                            self._merge_results, key, batch, retrieval_context
+                        )
                     )
 
                 new_results = []
-                for future in as_completed(merge_futures):
+                for future in merge_futures:
                     result, prompt, cost = future.result()
                     total_cost += cost
                     prompts.append(prompt)
@@ -860,7 +871,7 @@ class ReduceOperation(BaseOperation):
             batch = group_list[i : i + fold_batch_size]
 
             folded_output, prompt, fold_cost = self._increment_fold(
-                key, batch, current_output, scratchpad
+                key, batch, current_output, scratchpad, retrieval_context
             )
             total_cost += fold_cost
             prompts.append(prompt)
@@ -961,7 +972,7 @@ class ReduceOperation(BaseOperation):
             {
                 "inputs": batch,
                 "output": current_output,
-                "reduce_key": dict(zip(self.config["reduce_key"], key)),
+                "reduce_key": dict(zip(self.reduce_keys, key)),
                 "retrieval_context": retrieval_context or "",
             },
         )
@@ -1001,7 +1012,7 @@ class ReduceOperation(BaseOperation):
         if response.validated:
             folded_output = self._parse_reduce_response(response.response)
 
-            folded_output.update(dict(zip(self.config["reduce_key"], key)))
+            folded_output.update(dict(zip(self.reduce_keys, key)))
             fold_cost = response.total_cost
 
             return folded_output, fold_prompt, fold_cost
@@ -1029,7 +1040,7 @@ class ReduceOperation(BaseOperation):
             self.config["merge_prompt"],
             {
                 "outputs": outputs,
-                "reduce_key": dict(zip(self.config["reduce_key"], key)),
+                "reduce_key": dict(zip(self.reduce_keys, key)),
                 "retrieval_context": retrieval_context or "",
             },
         )
@@ -1068,7 +1079,7 @@ class ReduceOperation(BaseOperation):
 
         if response.validated:
             merged_output = self._parse_reduce_response(response.response)
-            merged_output.update(dict(zip(self.config["reduce_key"], key)))
+            merged_output.update(dict(zip(self.reduce_keys, key)))
             merge_cost = response.total_cost
             return merged_output, merge_prompt, merge_cost
 
@@ -1147,7 +1158,7 @@ class ReduceOperation(BaseOperation):
         prompt = strict_render(
             self.config["prompt"],
             {
-                "reduce_key": dict(zip(self.config["reduce_key"], key)),
+                "reduce_key": dict(zip(self.reduce_keys, key)),
                 "inputs": group_list,
                 "retrieval_context": retrieval_context or "",
             },
@@ -1187,7 +1198,7 @@ class ReduceOperation(BaseOperation):
 
         if response.validated:
             output = self._parse_reduce_response(response.response)
-            output.update(dict(zip(self.config["reduce_key"], key)))
+            output.update(dict(zip(self.reduce_keys, key)))
 
             return output, prompt, item_cost
         return None, prompt, item_cost

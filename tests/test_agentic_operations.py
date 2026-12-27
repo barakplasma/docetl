@@ -84,8 +84,7 @@ def test_agent_tools_are_visible_in_query_plan() -> None:
     )
     runner = frame._build_runner()
     _, plan = format_query_plan(
-        runner.last_op_container,
-        runner.op_container_map,
+        runner._plan,
         default_model=runner.default_model,
     )
     assert "agent tools" in plan
@@ -109,8 +108,7 @@ def test_subagent_tool_is_visible_in_query_plan() -> None:
     )
     runner = frame._build_runner()
     _, plan = format_query_plan(
-        runner.last_op_container,
-        runner.op_container_map,
+        runner._plan,
         default_model=runner.default_model,
     )
     assert "agent tools" in plan
@@ -161,7 +159,7 @@ def test_agent_as_tool_builds_sdk_function_tool() -> None:
     tools = _build_sdk_tools(
         agent=manager,
         counter={"count": 0},
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
         op_type="map",
         system_prompt="",
         litellm_completion_kwargs={},
@@ -308,7 +306,7 @@ def test_agentic_map_retries_invalid_schema(monkeypatch) -> None:
         .map(
             prompt="Count words in {{ input.text }}",
             output={"schema": {"count": "int"}},
-            model="azure/gpt-4o-mini",
+            model="azure/gpt-6-luna",
             agent=docetl.Agent(),
             num_retries_on_validate_failure=1,
         )
@@ -320,7 +318,7 @@ def test_agentic_map_retries_invalid_schema(monkeypatch) -> None:
 
 def test_agentic_map_operation(monkeypatch) -> None:
     def fake_run_openai_agent(**kwargs):
-        assert kwargs["model"] == "azure/gpt-4o-mini"
+        assert kwargs["model"] == "azure/gpt-6-luna"
         return AgentResult({"word_count": 3}, 0.01)
 
     monkeypatch.setattr(api_mod, "run_openai_agent", fake_run_openai_agent)
@@ -335,7 +333,7 @@ def test_agentic_map_operation(monkeypatch) -> None:
         .map(
             prompt="Count words in {{ input.text }}",
             output={"schema": {"word_count": "int"}},
-            model="azure/gpt-4o-mini",
+            model="azure/gpt-6-luna",
             agent=docetl.Agent(tools=[count_words]),
         )
         .collect(max_threads=1)
@@ -357,7 +355,7 @@ def test_agentic_filter_operation(monkeypatch) -> None:
         .filter(
             prompt="Keep urgent records: {{ input.text }}",
             output={"schema": {"keep": "bool"}},
-            model="azure/gpt-4o-mini",
+            model="azure/gpt-6-luna",
             agent=docetl.Agent(),
         )
         .collect(max_threads=1)
@@ -371,7 +369,7 @@ def test_filter_rejects_agent_with_cascade() -> None:
         prompt="Keep urgent records: {{ input.text }}",
         output={"schema": {"keep": "bool"}},
         agent=docetl.Agent(),
-        cascade={"proxy_model": "gpt-4o-mini", "target": 0.9, "label_budget": 1},
+        cascade={"proxy_model": "gpt-6-luna", "target": 0.9, "label_budget": 1},
     )
     with pytest.raises(ValueError, match="agent cannot yet be combined with cascade"):
         frame.collect(max_threads=1)
@@ -390,7 +388,7 @@ def test_agentic_reduce_operation(monkeypatch) -> None:
             reduce_key="group",
             prompt="Sum values in {{ inputs }}",
             output={"schema": {"total": "int"}},
-            model="azure/gpt-4o-mini",
+            model="azure/gpt-6-luna",
             agent=docetl.Agent(),
         )
         .collect(max_threads=1)
@@ -440,7 +438,7 @@ def test_live_openai_agent_with_subagent_tool_and_schema() -> None:
         .map(
             prompt="Count words in this text: {{ input.text }}",
             output={"schema": {"word_count": "int", "method": "str"}},
-            model="gpt-4o-mini",
+            model="gpt-6-luna",
             agent=manager,
             validate=["output['word_count'] == 3"],
             num_retries_on_validate_failure=1,

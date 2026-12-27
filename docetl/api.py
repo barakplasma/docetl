@@ -7,32 +7,42 @@ from typing import TYPE_CHECKING, Any, Callable
 import yaml
 from rich import print
 
+from docetl.operations import get_operation
 from docetl.runner import DSLRunner
 from docetl.utils import op_ref_name
 
 if TYPE_CHECKING:
     from docetl.moar.optimizer import MOARResult
 from docetl.schemas import (
+    AddUuidOp,
     ClusterOp,
     CodeFilterOp,
     CodeMapOp,
     CodeReduceOp,
     Dataset,
+    DecideOp,
     EquijoinOp,
     ExtractOp,
     FilterOp,
     GatherOp,
+    LinkResolveOp,
     MapOp,
     OpType,
     ParallelMapOp,
     ParsingTool,
     PipelineOutput,
     PipelineStep,
+    RankOp,
     ReduceOp,
     ResolveOp,
     SampleOp,
+    ScanOp,
     SplitOp,
+    TopKOp,
+    UnnestColumnsOp,
     UnnestOp,
+    WebFetchOp,
+    WebSearchOp,
 )
 
 
@@ -45,24 +55,6 @@ class Pipeline:
         (``DSLRunner`` builds one from every config).
     """
 
-    _OP_TYPE_REGISTRY: dict[str, type] = {
-        "map": MapOp,
-        "resolve": ResolveOp,
-        "reduce": ReduceOp,
-        "parallel_map": ParallelMapOp,
-        "filter": FilterOp,
-        "equijoin": EquijoinOp,
-        "split": SplitOp,
-        "gather": GatherOp,
-        "unnest": UnnestOp,
-        "cluster": ClusterOp,
-        "sample": SampleOp,
-        "code_map": CodeMapOp,
-        "code_reduce": CodeReduceOp,
-        "code_filter": CodeFilterOp,
-        "extract": ExtractOp,
-    }
-
     def __init__(
         self,
         name: str,
@@ -70,10 +62,10 @@ class Pipeline:
         operations: list[OpType],
         steps: list[PipelineStep],
         output: PipelineOutput,
-        parsing_tools: list[ParsingTool | Callable] = [],
+        parsing_tools: list[ParsingTool | Callable] | None = None,
         default_model: str | None = None,
         rate_limits: dict[str, int] | None = None,
-        optimizer_config: dict[str, Any] = {},
+        optimizer_config: dict[str, Any] | None = None,
         **kwargs,
     ):
         self.name = name
@@ -89,11 +81,11 @@ class Pipeline:
                     name=tool.__name__, function_code=inspect.getsource(tool)
                 )
             )
-            for tool in parsing_tools
+            for tool in (parsing_tools or [])
         ]
         self.default_model = default_model
         self.rate_limits = rate_limits
-        self.optimizer_config = optimizer_config
+        self.optimizer_config = dict(optimizer_config) if optimizer_config else {}
 
         self.other_config = kwargs
 
@@ -120,7 +112,10 @@ class Pipeline:
         operations: list[OpType] = []
         for op_cfg in config.get("operations", []):
             op_type = op_cfg.get("type")
-            schema_cls = cls._OP_TYPE_REGISTRY.get(op_type)
+            try:
+                schema_cls = get_operation(op_type).schema if op_type else None
+            except KeyError:
+                schema_cls = None
             filtered = {k: v for k, v in op_cfg.items() if v is not None}
             if schema_cls is not None:
                 try:
@@ -281,7 +276,7 @@ class Pipeline:
 
     def to_yaml(self, path: str) -> None:
         config = self._to_dict()
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             yaml.safe_dump(config, f)
 
         print(f"[green]Pipeline saved to {path}[/green]")
@@ -332,23 +327,33 @@ class Pipeline:
         self.other_config = other.other_config
 
 
-# Export the main classes and functions for easy import
 __all__ = [
     "Pipeline",
     "Dataset",
-    "MapOp",
-    "ResolveOp",
-    "ReduceOp",
-    "ParallelMapOp",
-    "FilterOp",
-    "EquijoinOp",
-    "SplitOp",
-    "GatherOp",
-    "UnnestOp",
+    "DecideOp",
+    "AddUuidOp",
+    "ClusterOp",
+    "CodeFilterOp",
     "CodeMapOp",
     "CodeReduceOp",
-    "CodeFilterOp",
+    "EquijoinOp",
     "ExtractOp",
+    "FilterOp",
+    "GatherOp",
+    "LinkResolveOp",
+    "MapOp",
+    "ParallelMapOp",
+    "RankOp",
+    "ReduceOp",
+    "ResolveOp",
+    "SampleOp",
+    "ScanOp",
+    "SplitOp",
+    "TopKOp",
+    "UnnestColumnsOp",
+    "UnnestOp",
+    "WebFetchOp",
+    "WebSearchOp",
     "PipelineStep",
     "PipelineOutput",
     "ParsingTool",

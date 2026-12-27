@@ -18,7 +18,11 @@ def _config():
         "type": "map",
         "prompt": "Classify {{ input.text }}",
         "output": {"schema": {"label": "string"}},
-        "execution": {"mode": "batch", "provider": "openai"},
+        "execution": {
+            "mode": "batch",
+            "provider": "openai",
+            "max_concurrent_batches": 1,
+        },
     }
 
 
@@ -209,3 +213,13 @@ def test_documented_maps_compile_offline(runner, tmp_path, isolated_cache, monke
         op = MapOperation(runner, config, "gpt-4o-mini", 1)
         assert op.execute([{"text": "one"}])[0] == [{"text": "one", "category": "ok"}]
     assert seen == ["gpt-4o-mini", "my-model"]
+
+
+def test_batch_maps_opt_in_to_resumable_jobs():
+    config = _config()
+    del config["execution"]["max_concurrent_batches"]
+    config["num_retries_on_validate_failure"] = 1
+    config["validate"] = ["output['label']"]
+    MapOperation.schema.model_validate(config)
+    policy = ExecutionPolicy.from_config(config["execution"])
+    assert not policy.resilient_map("map")

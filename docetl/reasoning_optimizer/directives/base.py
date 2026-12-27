@@ -73,7 +73,7 @@ class Directive(BaseModel, ABC):
     def instantiate(self, *args, **kwargs):
         pass
 
-    def run_tests(self, agent_llm: str = "gpt-4o-mini") -> List[TestResult]:
+    def run_tests(self, agent_llm: str = "gpt-6-luna") -> List[TestResult]:
         """Run all test cases for this directive using LLM judge"""
         import json
         import os
@@ -116,7 +116,7 @@ class Directive(BaseModel, ABC):
 
                 # Create temporary input file
                 with tempfile.NamedTemporaryFile(
-                    mode="w", suffix=".json", delete=False
+                    mode="w", suffix=".json", delete=False, encoding="utf-8"
                 ) as f:
                     json.dump(sample_data, f, indent=2)
                     temp_file_path = f.name

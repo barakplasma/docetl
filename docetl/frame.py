@@ -4,7 +4,7 @@ Usage::
 
     import docetl
 
-    docetl.default_model = "gpt-4o-mini"
+    docetl.default_model = "gpt-6-luna"
 
     results = (
         docetl.read_json("input.json")
@@ -414,6 +414,38 @@ class Frame:
                 "drop_keys": drop_keys,
                 "enable_observability": enable_observability,
                 "pdf_url_key": pdf_url_key,
+                **kwargs,
+            },
+        )
+
+    def decide(
+        self,
+        name: str | None = None,
+        *,
+        questions: dict[str, dict[str, Any]],
+        model: str | None = None,
+        state_keys: list[str] | None = None,
+        state: str | None = None,
+        include_scores: bool = False,
+        drop_keys: list[str] | None = None,
+        timeout: int | None = None,
+        limit: int | None = None,
+        litellm_completion_kwargs: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> Frame:
+        return self._append_op(
+            "decide",
+            name,
+            {
+                "questions": questions,
+                "model": model,
+                "state_keys": state_keys,
+                "state": state,
+                "include_scores": include_scores,
+                "drop_keys": drop_keys,
+                "timeout": timeout,
+                "limit": limit,
+                "litellm_completion_kwargs": litellm_completion_kwargs,
                 **kwargs,
             },
         )
@@ -1245,7 +1277,7 @@ class Frame:
         config = self._build_config(output_path="output.json")
         out = yaml.dump(config, default_flow_style=False, sort_keys=False)
         if path:
-            with open(path, "w") as f:
+            with open(path, "w", encoding="utf-8") as f:
                 f.write(out)
         return out
 

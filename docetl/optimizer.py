@@ -40,11 +40,12 @@ class Optimizer:
         self,
         runner: "DSLRunner",
         rewrite_agent_model: str = "gpt-5.1",
-        judge_agent_model: str = "gpt-4o-mini",
-        litellm_kwargs: dict[str, Any] = {},
+        judge_agent_model: str = "gpt-6-luna",
+        litellm_kwargs: dict[str, Any] | None = None,
         resume: bool = False,
         timeout: int = 60,
     ):
+        litellm_kwargs = litellm_kwargs or {}
         self.config = runner.config
         self.console = runner.console
         self.max_threads = runner.max_threads
@@ -161,8 +162,8 @@ class Optimizer:
             "empty": True,
             "optimize": True,
             "embedding_model": "text-embedding-3-small",
-            "resolution_model": self.config.get("default_model", "gpt-4o-mini"),
-            "comparison_model": self.config.get("default_model", "gpt-4o-mini"),
+            "resolution_model": self.config.get("default_model", "gpt-6-luna"),
+            "comparison_model": self.config.get("default_model", "gpt-6-luna"),
             "_intermediates": {
                 "map_prompt": map_desc.config.get("prompt"),
                 "reduce_key": reduce_key,
@@ -254,7 +255,7 @@ class Optimizer:
 
         if self.resume:
             if os.path.exists(self.optimized_ops_path):
-                with open(self.optimized_ops_path, "r") as f:
+                with open(self.optimized_ops_path, "r", encoding="utf-8") as f:
                     partial_optimized_config = yaml.safe_load(f)
                     self.console.log(
                         "[yellow]Loading partially optimized pipeline from checkpoint...[/yellow]"
@@ -353,7 +354,7 @@ class Optimizer:
             "name": f"synthesized_{output_key}_extraction",
             "type": "map",
             "prompt": agent_results["map_prompt"],
-            "model": self.config.get("default_model", "gpt-4o-mini"),
+            "model": self.config.get("default_model", "gpt-6-luna"),
             "output": {"schema": {output_key: "string"}},
             "optimize": False,
         }
@@ -375,7 +376,7 @@ class Optimizer:
 
     def checkpoint_optimized_ops(self) -> None:
         clean_config = self.clean_optimized_config()
-        with open(self.optimized_ops_path, "w") as f:
+        with open(self.optimized_ops_path, "w", encoding="utf-8") as f:
             yaml.safe_dump(clean_config, f, default_flow_style=False, width=80)
 
     def clean_optimized_config(self) -> dict:
@@ -507,7 +508,7 @@ class Optimizer:
     def save_optimized_config(self, optimized_config_path: str):
         resolved_config = self.clean_optimized_config()
 
-        with open(optimized_config_path, "w") as f:
+        with open(optimized_config_path, "w", encoding="utf-8") as f:
             yaml.safe_dump(resolved_config, f, default_flow_style=False, width=80)
             self.console.log(
                 f"[green italic]💾 Optimized config saved to {optimized_config_path}[/green italic]"

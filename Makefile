@@ -15,7 +15,8 @@ tests-basic:
 	uv run pytest -s tests/test_output_modes.py
 
 lint:
-	uv run ruff check docetl/* --fix
+	uv run ruff check docetl server --fix
+	uv run ruff check --preview --select PLW1514 docetl server
 
 install:
 	curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -23,7 +24,7 @@ install:
 	export PATH=$$HOME/.local/bin:$$PATH && uv run pre-commit install
 
 mypy:
-	uv run mypy
+	uv run python scripts/check_mypy.py
 
 update:
 	uv lock --upgrade

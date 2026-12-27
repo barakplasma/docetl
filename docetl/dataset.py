@@ -144,7 +144,7 @@ class DataLoader:
         path_or_data: str | list[dict],
         source: str = "local",
         parsing: list[dict[str, str]] = None,
-        user_defined_parsing_tool_map: dict[str, ParsingTool] = {},
+        user_defined_parsing_tool_map: dict[str, ParsingTool] | None = None,
     ):
         """
         Initialize a Dataset object.
@@ -161,7 +161,11 @@ class DataLoader:
         self.source = self._validate_source(source)
         self.path_or_data = self._validate_path_or_data(path_or_data)
         self.parsing = self._validate_parsing(parsing)
-        self.user_defined_parsing_tool_map = user_defined_parsing_tool_map
+        self.user_defined_parsing_tool_map = (
+            dict(user_defined_parsing_tool_map)
+            if user_defined_parsing_tool_map is not None
+            else {}
+        )
 
     def _validate_type(self, type: str) -> str:
         """
@@ -313,7 +317,7 @@ class DataLoader:
         if ext == ".json":
             import json
 
-            with open(self.path_or_data, "r") as f:
+            with open(self.path_or_data, "r", encoding="utf-8-sig") as f:
                 data = json.load(f)
             if limit is not None:
                 data = data[:limit]
@@ -321,7 +325,7 @@ class DataLoader:
             import csv
             import itertools
 
-            with open(self.path_or_data, "r") as f:
+            with open(self.path_or_data, "r", encoding="utf-8-sig", newline="") as f:
                 reader = csv.DictReader(f)
                 data = list(
                     itertools.islice(reader, limit) if limit is not None else reader
@@ -394,7 +398,7 @@ class DataLoader:
         elif ext == ".csv":
             import csv
 
-            with open(self.path_or_data, "r") as f:
+            with open(self.path_or_data, "r", encoding="utf-8-sig", newline="") as f:
                 return sum(1 for _ in csv.DictReader(f))
 
         return len(self.load())

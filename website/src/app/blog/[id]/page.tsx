@@ -11,8 +11,13 @@ export async function generateStaticParams() {
   }));
 }
 
-export default function BlogPost({ params }: { params: { id: string } }) {
-  const postData = getPostData(params.id);
+export default async function BlogPost({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const postData = getPostData(id);
 
   return (
     <main className="min-h-screen p-8">

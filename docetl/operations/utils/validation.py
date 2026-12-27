@@ -1,16 +1,17 @@
+import ast
+import functools
 import json
+import re
+from collections.abc import Mapping
 from typing import Any
 
 from asteval import Interpreter
-from jinja2 import Environment, StrictUndefined, Template
+from jinja2 import Environment, StrictUndefined, Template, Undefined, nodes
 from jinja2.exceptions import UndefinedError
 from rich import print as rprint
 from rich.prompt import Prompt
 
 from docetl.utils import has_jinja_syntax
-
-aeval = Interpreter()
-
 
 def lookup_field(doc: dict, path: str) -> Any:
     """
@@ -37,6 +38,92 @@ def lookup_field(doc: dict, path: str) -> Any:
     # Use jinja2's expression evaluation to get the actual object (not string)
     compiled = env.compile_expression(path)
     return compiled(**doc)
+
+
+class _FieldLookupEnvironment(Environment):
+    """Resolve JSON fields and indices without falling back to Python attributes."""
+
+    def getitem(self, obj: Any, argument: Any) -> Any:
+        if isinstance(obj, (Mapping, list, tuple, str)):
+            try:
+                return obj[argument]
+            except (LookupError, TypeError):
+                return self.undefined(obj=obj, name=argument)
+        return self.undefined(obj=obj, name=argument)
+
+    def getattr(self, obj: Any, attribute: str) -> Any:
+        if isinstance(obj, (Mapping, list, tuple, str)):
+            return self.getitem(obj, attribute)
+        return self.undefined(obj=obj, name=attribute)
+
+
+_STRICT_LOOKUP_ENV = _FieldLookupEnvironment(undefined=StrictUndefined)
+# Without this, a missing key named like a Jinja global (``range``, ``dict``,
+# ``namespace``, ...) would resolve to the builtin instead of raising.
+_STRICT_LOOKUP_ENV.globals.clear()
+
+
+def _is_field_lookup_expr(node: nodes.Node) -> bool:
+    """Allow only field/index lookup chains, rejecting Jinja literals (true/false/none)
+    and arbitrary expressions (e.g. arithmetic or calls)."""
+    if isinstance(node, nodes.Name):
+        return True
+    if isinstance(node, nodes.Getattr):
+        return _is_field_lookup_expr(node.node)
+    if isinstance(node, nodes.Getitem):
+        return _is_field_lookup_expr(node.node) and (
+            isinstance(node.arg, nodes.Const) or _is_field_lookup_expr(node.arg)
+        )
+    return False
+
+
+@functools.lru_cache(maxsize=512)
+def _compile_strict_field_lookup(path: str) -> Any:
+    parsed = _STRICT_LOOKUP_ENV.parse(f"{{{{ {path} }}}}")
+    if (
+        len(parsed.body) != 1
+        or not isinstance(parsed.body[0], nodes.Output)
+        or len(parsed.body[0].nodes) != 1
+        or not _is_field_lookup_expr(parsed.body[0].nodes[0])
+    ):
+        raise ValueError("not a field lookup path")
+    return _STRICT_LOOKUP_ENV.compile_expression(path, undefined_to_none=False)
+
+
+def lookup_field_strict(doc: dict, path: str) -> Any:
+    """Like :func:`lookup_field`, but raise ``KeyError`` when *path* does not
+    resolve.
+
+    ``lookup_field`` returns ``None`` for a missing path, which cannot be told
+    apart from a field that is present and null. Use this where a misspelled
+    or absent path must not be silently treated as a value.
+    """
+    if isinstance(doc, Mapping) and path in doc:
+        return doc[path]
+    try:
+        value = _compile_strict_field_lookup(path)(**doc)
+    except Exception as e:
+        raise KeyError(f"'{path}' could not be resolved ({e})") from e
+    if isinstance(value, Undefined):
+        raise KeyError(f"'{path}' could not be resolved")
+    return value
+
+
+_STATIC_PATH_RE = re.compile(r"([A-Za-z_]\w*)(?:\.\w+|\[\d+\])*")
+
+
+def extract_static_path_roots(paths: list[str] | tuple[str, ...]) -> frozenset[str] | None:
+    """Return root field names for simple static Jinja paths (``a``, ``a.b``,
+    ``a[0].b``), or ``None`` if any path contains a dynamic expression."""
+    roots: set[str] = set()
+    for path in paths:
+        if not isinstance(path, str):
+            return None
+        match = _STATIC_PATH_RE.fullmatch(path)
+        if match is None:
+            return None
+        roots.add(match.group(1))
+    return frozenset(roots)
 
 
 def strict_render(template: Template | str, context: dict[str, Any]) -> str:
@@ -122,19 +209,36 @@ def strict_render(template: Template | str, context: dict[str, Any]) -> str:
         )
 
 
+class _GeneratorToList(ast.NodeTransformer):
+    """asteval has no generator expressions, so any(... for ...) needs a list."""
+
+    def visit_GeneratorExp(self, node: ast.GeneratorExp) -> ast.ListComp:
+        self.generic_visit(node)
+        return ast.ListComp(elt=node.elt, generators=node.generators)
+
+
 def safe_eval(expression: str, output: dict[str, Any]) -> bool:
-    """Safely evaluate an expression with a given output dictionary."""
-    try:
-        aeval.symtable["output"] = output
-        return bool(aeval(expression))
-    except Exception:
-        try:
-            return bool(eval(expression, locals={"output": output}))
-        except Exception:
-            return False
+    """Evaluate an expression against ``output``. Raises if it cannot be evaluated."""
+    tree = _GeneratorToList().visit(ast.parse(expression.strip()))
+    # One interpreter per call: rows are validated from several threads at once.
+    interpreter = Interpreter()
+    interpreter.symtable["output"] = output
+    return bool(interpreter(ast.unparse(tree), show_errors=False, raise_errors=True))
 
 
-def convert_val(value: Any, model: str = "gpt-4o-mini") -> dict[str, Any]:
+def _split_fields(fields: str) -> list[str]:
+    """Split on the commas that are not inside a nested type."""
+    parts, depth = [""], 0
+    for char in fields:
+        depth += (char in "[{") - (char in "]}")
+        if char == "," and depth == 0:
+            parts.append("")
+        else:
+            parts[-1] += char
+    return parts
+
+
+def convert_val(value: Any, model: str = "gpt-6-luna") -> dict[str, Any]:
     """Convert a string representation of a type to a dictionary representation."""
     value = value.strip().lower()
     if value in ["str", "text", "string", "varchar"]:
@@ -152,8 +256,8 @@ def convert_val(value: Any, model: str = "gpt-4o-mini") -> dict[str, Any]:
         raise ValueError("List type must specify its elements, e.g., 'list[str]'")
     elif value.startswith("{") and value.endswith("}"):
         properties = {}
-        for item in value[1:-1].split(","):
-            key, val = item.strip().split(":")
+        for item in _split_fields(value[1:-1]):
+            key, val = item.strip().split(":", 1)
             properties[key.strip()] = convert_val(val.strip(), model)
         result = {
             "type": "object",
@@ -248,7 +352,7 @@ def _validate_value_against_schema(value: Any, schema: dict[str, Any]) -> bool:
 
 
 def validate_output_types(
-    output: dict[str, Any], output_schema: dict[str, Any], model: str = "gpt-4o-mini"
+    output: dict[str, Any], output_schema: dict[str, Any], model: str = "gpt-6-luna"
 ) -> tuple[bool, list[str]]:
     """
     Validate that each value in output conforms to the type specified by output_schema.

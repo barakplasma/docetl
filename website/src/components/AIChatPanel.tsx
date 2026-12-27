@@ -12,7 +12,7 @@ import { RefreshCw, X, Copy, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useChat } from "ai/react";
+import { useChat } from "@/hooks/use-chat";
 import { cn } from "@/lib/utils";
 import { Loader2, Scroll } from "lucide-react";
 import "react-resizable/css/styles.css";
@@ -93,7 +93,6 @@ const AIChatPanel: React.FC<AIChatPanelProps> = ({ onClose }) => {
     error: chatError,
   } = useChat({
     api: "/api/chat",
-    initialMessages: [],
     id: "persistent-chat",
     headers: {
       ...chatHeaders,

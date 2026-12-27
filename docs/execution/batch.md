@@ -7,18 +7,7 @@ prompts into provider-neutral logical requests, and the configured policy
 decides whether they run as concurrent direct calls, as a hosted provider
 Batch job, or as an offline `vllm run-batch` job.
 
-```mermaid
-flowchart LR
-    A[Operation prompts] --> B[Logical requests]
-    B --> C{execution policy}
-    C -->|"mode: direct"| D[Concurrent LiteLLM calls]
-    C -->|"batch + litellm"| E[Provider Batch job]
-    C -->|"batch + vllm"| F[vllm run-batch]
-    D --> G[Results joined by custom_id]
-    E --> G
-    F --> G
-    G --> H[Existing parsing and caching]
-```
+![Prompts that miss the cache become one execution plan, which runs as direct calls, a provider batch job, or an offline vLLM run. Provider job IDs are saved to disk so a rerun resumes them, and a missed deadline falls back to direct calls. Results are matched by custom_id and parsed.](../assets/batch-execution.svg)
 
 Caching, schema parsing, and operation semantics sit above this boundary, so
 changing the physical target does not change prompts or result parsing.
@@ -49,7 +38,7 @@ cheaply before moving a high-volume operation to a batch backend.
     ```yaml
     - name: extract_facts
       type: map
-      model: gpt-4o-mini
+      model: gpt-6-luna
       prompt: "Extract facts from {{ input.text }}"
       output:
         schema:
@@ -67,7 +56,7 @@ cheaply before moving a high-volume operation to a batch backend.
         .map(
             prompt="Extract facts from {{ input.text }}",
             output={"schema": {"facts": "list[str]"}},
-            model="gpt-4o-mini",
+            model="gpt-6-luna",
             execution={"mode": "direct", "concurrency": 20},
         )
         .collect()
@@ -86,7 +75,9 @@ supported by ordinary LiteLLM completions.
     ```yaml
     - name: classify_documents
       type: map
-      model: openai/gpt-4o-mini
+      model: openai/gpt-6-luna
+      litellm_completion_kwargs:
+        reasoning_effort: none
       prompt: "Classify this document: {{ input.text }}"
       output:
         schema:
@@ -107,7 +98,8 @@ supported by ordinary LiteLLM completions.
         .map(
             prompt="Classify this document: {{ input.text }}",
             output={"schema": {"category": "string"}},
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
+            litellm_completion_kwargs={"reasoning_effort": "none"},
             execution={
                 "mode": "batch",
                 "backend": "litellm",
@@ -120,8 +112,12 @@ supported by ordinary LiteLLM completions.
     )
     ```
 
+`reasoning_effort: none` is needed for `gpt-6-luna`: batch rows use OpenAI's Chat
+Completions endpoint, where that model rejects tool calls while reasoning is on.
+Without it, every row in the batch fails.
+
 DocETL infers the provider adapter from a normal LiteLLM model string, so for
-supported providers changing `openai/gpt-4o-mini` to a model such as
+supported providers changing `openai/gpt-6-luna` to a model such as
 `vertex_ai/gemini-...` is enough. Set `provider` explicitly when using a model
 alias or custom routing. If you use a LiteLLM model alias for multi-account
 routing, set `routing_model` in the execution block as well.
@@ -137,7 +133,7 @@ smaller provider-specific limit when needed.
 
 ## Resumable OpenAI-compatible map jobs
 
-Use `mode: batch`, `backend: litellm` and explicit `provider: openai` for an independent text map. The runner waits for output while the provider schedules the work asynchronously. You can stop and restart the runner. The native path never calls synchronous inference.
+Set `max_concurrent_batches` or `max_request_retries` on an independent text map with `mode: batch` to select this lifecycle. It is for large or costly jobs: DocETL records each submission before sending it, so a crash never pays for the same job twice, and it can keep several jobs in flight. The runner waits for output while the provider schedules the work asynchronously. You can stop and restart the runner. The native path never calls synchronous inference.
 
 ### OpenAI
 
@@ -201,14 +197,14 @@ The client uploads to `/v1/files`, submits to `/v1/batches`, polls the batch ID 
 - Jobs are limited to 50,000 requests and 200,000,000 encoded bytes by default. Lower these with `max_batch_requests` and `max_batch_bytes`. A single oversized row fails before submission.
 - `max_concurrent_batches` defaults to 1 per execution plan. Other pipelines can submit their own jobs. The provider controls token admission. The ordinary per-call limiter applies to synchronous inference.
 - `completion_window` defaults to `24h`. Use a window supported by your gateway. Polling defaults to 30 seconds. An optional positive `timeout_seconds` bounds local waiting for a job and leaves its remote ID available to resume.
-- Supplying either new scheduling option, `max_concurrent_batches` or `max_request_retries`, also selects this lifecycle for an inferred OpenAI map. Other inferred providers and legacy compiled jobs retain their existing behavior when these options are absent.
+- Without either option, batch maps behave as described in the rest of this page, whichever provider they name.
 - Use one choice per row. Local string expressions under `validate` run against merged output. The native path rejects interactive repair, callable rules, retrieval, calibration, agents, gleaning, PDF input, prompt packing and routing fallbacks. Use `max_request_retries` for schema or validation failures. The separate deadline fallback mode cannot be combined with these scheduling options.
 
 ### Restart and failure recovery
 
 Use a persistent, access-controlled `work_dir` with POSIX locking. The files contain prompts and model responses. Keep separate tenants in separate working directories and response caches. Pipeline checkpoints under `intermediate_dir` still represent completed operations.
 
-Finish any active jobs from the original compiled execution implementation before switching to this lifecycle. Its older per-job manifests use a different layout.
+Finish any active job of a map before adding these options to it. The two lifecycles store jobs in different layouts, so neither resumes the other's.
 
 Rerun the same input and operation with the same work directory. The plan records original positions, validated cache hits and chunk membership. Cache eviction, changing the polling interval or adjusting the concurrency limit does not repartition submitted requests. Changing chunk sizes affects new plans. Bypassing the response cache still permits job recovery.
 
@@ -304,6 +300,11 @@ same job and completes the checkpoint. The command-line runner currently waits
 synchronously after submitting a job, but because the job identity and inputs
 are durable, stopping the pipeline mid-wait is safe.
 
+Rerunning after a failure submits only what is missing. Rows that the provider
+rejected, and rows left unprocessed when a job failed, expired or was cancelled,
+go into a new job under `<job-hash>/retry/`. Rows that succeeded are not paid for
+twice.
+
 Provider output order is not trusted; DocETL joins responses to inputs by
 `custom_id` and restores input order.
 
@@ -314,7 +315,7 @@ the directory; an object-store mount is not automatically a distributed lock.
 Use `work_dir` to put these artifacts on persistent storage when the process
 or node filesystem is ephemeral.
 
-For the original provider path outside resumable maps, one narrow window remains. if the process dies after a provider accepts a job
+Outside resumable maps, one narrow window remains: if the process dies after a provider accepts a job
 but before the returned job ID reaches the manifest, a rerun cannot discover
 the unrecorded job and may submit another. Closing it would require provider
 idempotency support or an external job registry, so DocETL promises resume
@@ -331,7 +332,9 @@ fall back to the ordinary direct API:
     ```yaml
     - name: classify_documents
       type: map
-      model: openai/gpt-4o-mini
+      model: openai/gpt-6-luna
+      litellm_completion_kwargs:
+        reasoning_effort: none
       prompt: "Classify this document: {{ input.text }}"
       output:
         schema:
@@ -355,7 +358,8 @@ fall back to the ordinary direct API:
         .map(
             prompt="Classify this document: {{ input.text }}",
             output={"schema": {"category": "string"}},
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
+            litellm_completion_kwargs={"reasoning_effort": "none"},
             execution={
                 "mode": "batch",
                 "backend": "litellm",
@@ -409,12 +413,28 @@ call: the compiled plan holds one request per group.
             reduce_key="account_id",
             prompt="Summarize these events for the account: {{ inputs }}",
             output={"schema": {"summary": "string"}},
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
+            litellm_completion_kwargs={"reasoning_effort": "none"},
             execution={"mode": "batch", "backend": "litellm"},
         )
         .collect()
     )
     ```
+
+### Validation retries
+
+`validate` works with deferred execution in `map`, `filter` and `reduce`. When
+the results arrive, DocETL checks each output against its schema and rules. All
+rejected rows go into one follow-up job, with the rejected answer and the rules
+added to each prompt. This repeats up to `num_retries_on_validate_failure` times
+(2 by default), so with a hosted provider each retry is another batch to wait for.
+`deadline_seconds`, when set, applies to each of these jobs separately.
+
+A row that is still invalid fails the operation, or is dropped with
+`skip_on_error: true`. Valid rows stay cached, invalid answers never do, and a
+rerun asks for the invalid rows afresh.
+
+### Fold and merge
 
 Fold/merge reduce is rejected because each fold round depends on the previous
 round's output. Supporting it means compiling one plan per round, which the
@@ -425,11 +445,14 @@ executor contract already allows a future pass to do.
 Compiled execution currently covers independent `map` calls, the non-cascade
 `filter` path, and single-round `reduce` groups. It supports DocETL's
 tool-call and structured-output modes, caching, retrieval context,
-observability, and `skip_on_error`.
+observability, validation retries, and `skip_on_error`.
 
 Features that create dependent follow-up calls are rejected at validation
-rather than silently changing semantics: agents, gleaning, validation retries,
-calibration, cascades, and fold/merge reduce. `batch_prompt` and PDF inputs
-are also not yet combined with deferred execution, and a filter `limit` is
+rather than silently changing semantics: agents, gleaning, calibration, cascades, decision-model filters, and fold/merge reduce.
+`batch_prompt` and PDF inputs are also not yet combined with deferred execution, and a filter `limit` is
 rejected because DocETL cannot know which rows pass until the full batch has
 run.
+
+Compiled requests go to the operation's own `api_base`, or to
+`default_lm_api_base` when that is set; `provider_kwargs` overrides both for a
+provider batch. `fallback_models` are not used by compiled execution.

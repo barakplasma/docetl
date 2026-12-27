@@ -55,7 +55,7 @@ class ExecutionPolicy:
     concurrency: int = 1
 
     def resilient_map(self, operation_type: str) -> bool:
-        """Select the OpenAI map lifecycle without changing other backends."""
+        """Whether a map asks for resumable jobs by setting either of their options."""
         cfg = self.config
         requested = bool({"max_concurrent_batches", "max_request_retries"} & cfg.keys())
         eligible = (
@@ -64,13 +64,13 @@ class ExecutionPolicy:
             and cfg.get("provider", "openai") == "openai"
             and cfg.get("fallback") is None
         )
-        if requested and not eligible:
+        if not requested:
+            return False
+        if not eligible:
             raise ValueError(
                 "max_concurrent_batches and max_request_retries require an OpenAI "
                 "batch map without fallback"
             )
-        if not eligible or not (requested or cfg.get("provider") == "openai"):
-            return False
         for key in (
             "max_batch_requests",
             "max_batch_bytes",

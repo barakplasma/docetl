@@ -66,7 +66,7 @@ export const MarkdownCell = React.memo(({ content }: MarkdownCellProps) => {
         }) => {
 
           if (!inline) {
-            const match = /language-(\w+)/.exec(className || "");
+            const match = /language-([\w-]+)/.exec(className || "");
             if (match) {
               const codeLanguage = match[1];
               if (codeLanguage === "vega" || codeLanguage === "vega-lite") {

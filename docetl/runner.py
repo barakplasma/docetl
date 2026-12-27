@@ -69,7 +69,7 @@ def _create_router(console, fallback_models: list, router_type: str) -> Any | No
     if not model_list:
         return None
     try:
-        kwargs = {"model_list": model_list}
+        kwargs: dict[str, Any] = {"model_list": model_list}
         if len(names) > 1:
             kwargs["fallbacks"] = [
                 {names[i]: names[i + 1 :]} for i in range(len(names) - 1)
@@ -94,8 +94,8 @@ def save_output(data: list[dict], path: str, console) -> None:
     if os.path.dirname(path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
     if path.lower().endswith(".json"):
-        with open(path, "w") as file:
-            json.dump(data, file, indent=2)
+        with open(path, "w", encoding="utf-8") as file:
+            json.dump(data, file, indent=2, ensure_ascii=False)
     elif path.lower().endswith(".parquet"):
         import pandas as pd
 
@@ -106,7 +106,7 @@ def save_output(data: list[dict], path: str, console) -> None:
         fieldnames: dict[str, None] = {}  # union of row keys, in first-seen order
         for row in data:
             fieldnames.update(dict.fromkeys(row))
-        with open(path, "w", newline="") as file:
+        with open(path, "w", encoding="utf-8", newline="") as file:
             writer = csv.DictWriter(file, fieldnames=list(fieldnames))
             writer.writeheader()
             writer.writerows({k: row.get(k) for k in fieldnames} for row in data)
@@ -221,7 +221,7 @@ class DSLRunner:
         else:
             self.pipeline = PipelineCls.from_dict(cfg)
         self._raw_ops_list = self.config.get("operations", [])
-        self.default_model = self.config.get("default_model", "gpt-4o-mini")
+        self.default_model = self.config.get("default_model", "gpt-6-luna")
 
     def reload(self, config: "dict | PipelineType") -> None:
         """Replace the pipeline config and rebuild all derived state.
@@ -632,7 +632,7 @@ class DSLRunner:
             "rewrite_agent_model", opt_cfg.get("rewrite_agent_model", "gpt-5.1")
         )
         kwargs.setdefault(
-            "judge_agent_model", opt_cfg.get("judge_agent_model", "gpt-4o-mini")
+            "judge_agent_model", opt_cfg.get("judge_agent_model", "gpt-6-luna")
         )
         return kwargs
 

@@ -1,6 +1,6 @@
 import json
 import os
-from typing import Dict, List, Literal, Optional
+from typing import Callable, Dict, List, Literal, Optional
 
 from litellm import completion, model_cost
 from pydantic import BaseModel, Field
@@ -146,7 +146,7 @@ class AgenticDirectiveRunner:
         self,
         input_data: List[Dict],
         agent_llm: str = "gpt-4.1-mini",
-        validation_func: Optional[callable] = None,
+        validation_func: Optional[Callable] = None,
         enable_operator_docs: bool = False,
     ):
         self.input_data = input_data
@@ -196,7 +196,7 @@ class AgenticDirectiveRunner:
         doc_file = os.path.join(self.docs_path, f"{operator_name}.md")
         if os.path.exists(doc_file):
             try:
-                with open(doc_file, "r") as f:
+                with open(doc_file, "r", encoding="utf-8") as f:
                     content = f.read()
                 return content
             except Exception as e:
@@ -207,7 +207,7 @@ class AgenticDirectiveRunner:
             doc_file = os.path.join(self.docs_path, f"{alt_name}.md")
             if os.path.exists(doc_file):
                 try:
-                    with open(doc_file, "r") as f:
+                    with open(doc_file, "r", encoding="utf-8") as f:
                         content = f.read()
                     return content
                 except Exception as e:
