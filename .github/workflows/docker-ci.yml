@@ -21,13 +21,13 @@ jobs:
       actions: write
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
     - name: Remove .env copy from Dockerfile
       run: sed -i '/COPY \.env/d' Dockerfile
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v3
+      uses: docker/setup-buildx-action@v4
       with:
         # ubuntu-latest runs Docker 29+ with containerd snapshotter enabled, so
         # the native docker driver supports type=gha cache without the slow
@@ -35,7 +35,7 @@ jobs:
         driver: docker
 
     - name: Build Docker image
-      uses: docker/build-push-action@v6
+      uses: docker/build-push-action@v7
       with:
         context: .
         load: true
