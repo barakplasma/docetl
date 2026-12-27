@@ -4,9 +4,9 @@ DocETL can be easily installed using pip, Python's package installer, or from so
 
 ## Prerequisites
 
-Before installing DocETL, ensure you have Python 3.11 or later installed on your system. You can check your Python version by running:
+Before installing DocETL, ensure you have Python 3.11.5 or later installed on your system. You can check your Python version by running:
 
-All extras install on Python 3.11 to 3.15. Two packages have no build for the newest versions, so they are left out there:
+All extras install on Python 3.11.5 to 3.15. Two packages have no build for the newest versions, so they are left out there:
 
 | Not available | From Python | Affects |
 | --- | --- | --- |
@@ -82,7 +82,7 @@ make tests-basic
 
 If you encounter any issues during installation, please ensure that:
 
-- Your Python version is 3.11 or later
+- Your Python version is 3.11.5 or later
 - You have the latest version of pip installed
 - Your system meets all the requirements specified in the pyproject.toml file
 
