@@ -17,7 +17,7 @@ class LanceDBRetriever(Retriever):
     _index_lock = threading.Lock()
     _ensured = False
 
-    def _connect(self):
+    def _connect(self) -> Any:
         # Lazy import to avoid hard dependency during linting/tests without install
         try:
             import lancedb  # type: ignore
@@ -248,7 +248,7 @@ class LanceDBRetriever(Retriever):
             return "embedding"
         return "fts"
 
-    def _reranker(self):
+    def _reranker(self) -> Any:
         # Lazy import and instantiate RRFReranker when needed
         try:
             from lancedb.rerankers import RRFReranker  # type: ignore
