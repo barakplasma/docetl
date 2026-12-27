@@ -30,7 +30,7 @@ RUN touch README.md && \
     uv pip install --python .venv/bin/python --no-deps -e .
 
 # Build stage for Node.js dependencies
-FROM node:22-alpine AS node-builder
+FROM node:26-alpine AS node-builder
 
 WORKDIR /app/website
 
@@ -50,7 +50,7 @@ RUN apt-get update && apt-get install -y \
     curl \
     libgl1 \
     libglib2.0-0 \
-    && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+    && curl -fsSL https://deb.nodesource.com/setup_26.x | bash - \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 
