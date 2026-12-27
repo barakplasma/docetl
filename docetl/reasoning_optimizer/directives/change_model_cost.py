@@ -1,6 +1,6 @@
+from typing import Any
 import json
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from litellm import completion
 from pydantic import BaseModel, Field
@@ -8,7 +8,9 @@ from pydantic import BaseModel, Field
 from docetl.reasoning_optimizer.instantiate_schemas import ChangeModelInstantiateSchema
 
 
-def get_cheaper_models(current_model: str, model_stats: Dict = None) -> List[str]:
+def get_cheaper_models(
+    current_model: str, model_stats: dict | None = None
+) -> list[str]:
     """
     Get list of models that are cheaper than the current model.
 
@@ -49,7 +51,7 @@ from .base import (  # noqa: E402
 
 
 def create_model_specific_directives(
-    current_model: str, allowed_model_list: List[str] = None
+    current_model: str, allowed_model_list: list[str] | None = None
 ):
     """Create model-specific directives for the current model."""
     directive = ChangeModelCostDirective(target_model=current_model)
@@ -78,7 +80,7 @@ class ChangeModelCostDirective(Directive):
     when_to_use: str = Field(
         default="When cost optimization is the primary concern and the task can be performed adequately by a less expensive model. Suitable for simple extraction, basic classification, or high-volume processing where budget constraints are important."
     )
-    instantiate_schema_type: Type[BaseModel] = ChangeModelInstantiateSchema
+    instantiate_schema_type: type[BaseModel] = ChangeModelInstantiateSchema
 
     example: str = Field(
         default=(
@@ -100,7 +102,7 @@ class ChangeModelCostDirective(Directive):
         ),
     )
 
-    allowed_model_list: List[str] = Field(
+    allowed_model_list: list[str] = Field(
         default_factory=list,
         description="The allowed list of models to choose from",
     )
@@ -140,7 +142,7 @@ class ChangeModelCostDirective(Directive):
         ),
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="cost_optimization_simple_extraction",
@@ -197,7 +199,7 @@ class ChangeModelCostDirective(Directive):
         return hash(f"ChangeModelCostDirective_{self.target_model}")
 
     def to_string_for_instantiate(
-        self, original_op: Dict, dataset: str, model_stats: Dict = None
+        self, original_op: dict, dataset: str | None, model_stats: dict | None = None
     ) -> str:
         """
         Generate a prompt for an agent to instantiate this directive for cost optimization.
@@ -240,12 +242,12 @@ class ChangeModelCostDirective(Directive):
 
     def llm_instantiate(
         self,
-        global_default_model: str,
-        original_op: Dict,
+        global_default_model: str | None,
+        original_op: dict,
         agent_llm: str,
-        dataset: str,
+        dataset: str | None,
         message_history: list | None = None,
-        model_stats: Dict = None,
+        model_stats: dict | None = None,
     ):
         """
         Use LLM to instantiate this directive for cost optimization.
@@ -285,7 +287,7 @@ class ChangeModelCostDirective(Directive):
         )
         last_error = None
         for _ in range(MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS):
-            resp = completion(
+            resp: Any = completion(
                 model=agent_llm,
                 messages=message_history,
                 response_format=ChangeModelInstantiateSchema,
@@ -318,11 +320,11 @@ class ChangeModelCostDirective(Directive):
 
     def apply(
         self,
-        global_default_model: str,
-        ops_list: List[Dict],
+        global_default_model: str | None,
+        ops_list: list[dict],
         target_op: str,
         rewrite: ChangeModelInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         Apply the directive to the pipeline config by changing the model of the target operator.
         """
@@ -342,14 +344,14 @@ class ChangeModelCostDirective(Directive):
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
-        global_default_model: str = None,
-        dataset: str = None,
-        model_stats: Dict = None,
-        allowed_model_list: List[str] = None,
+        global_default_model: str | None = None,
+        dataset: str | None = None,
+        model_stats: dict | None = None,
+        allowed_model_list: list[str] | None = None,
         **kwargs,
     ):
         """

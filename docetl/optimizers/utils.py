@@ -1,4 +1,4 @@
-import math
+import sys
 import time
 from typing import Any
 
@@ -44,7 +44,9 @@ class LLMClient:
 
         # Initialize the rate limiter for judge model
         bucket_factory = create_bucket_factory(rate_limits)
-        self.rate_limiter = pyrate_limiter.Limiter(bucket_factory, max_delay=math.inf)
+        self.rate_limiter = pyrate_limiter.Limiter(
+            bucket_factory, max_delay=sys.maxsize
+        )
 
     def _generate(
         self,
@@ -78,7 +80,7 @@ class LLMClient:
         rate_limited_attempt = 0
         while rate_limited_attempt < 6:
             try:
-                response = completion(
+                response: Any = completion(
                     model=model,
                     messages=[
                         {

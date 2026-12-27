@@ -14,9 +14,8 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 from typing import Any
 
-import jinja2
 import numpy as np
-from jinja2 import Template
+from jinja2 import Template, nodes
 from litellm.utils import ModelResponse
 from pydantic import Field, field_validator, model_validator
 
@@ -88,9 +87,7 @@ class ReduceOperation(BaseOperation):
                     return v
                 try:
                     template = Template(v)
-                    template_vars = template.environment.parse(v).find_all(
-                        jinja2.nodes.Name
-                    )
+                    template_vars = template.environment.parse(v).find_all(nodes.Name)
                     template_var_names = {var.name for var in template_vars}
                     if "inputs" not in template_var_names:
                         raise ValueError(
@@ -110,7 +107,7 @@ class ReduceOperation(BaseOperation):
                 try:
                     fold_template = Template(v)
                     fold_template_vars = fold_template.environment.parse(v).find_all(
-                        jinja2.nodes.Name
+                        nodes.Name
                     )
                     fold_template_var_names = {var.name for var in fold_template_vars}
                     required_vars = {"inputs", "output"}
@@ -134,7 +131,7 @@ class ReduceOperation(BaseOperation):
                 try:
                     merge_template = Template(v)
                     merge_template_vars = merge_template.environment.parse(v).find_all(
-                        jinja2.nodes.Name
+                        nodes.Name
                     )
                     merge_template_var_names = {var.name for var in merge_template_vars}
                     if "outputs" not in merge_template_var_names:
@@ -316,15 +313,13 @@ class ReduceOperation(BaseOperation):
                         key_values.append(value)
                 return tuple(key_values)
 
-            grouped_data = {}
+            groups: dict[Any, list[dict]] = {}
             for item in input_data:
                 key = get_group_key(item)
-                if key not in grouped_data:
-                    grouped_data[key] = []
-                grouped_data[key].append(item)
+                groups.setdefault(key, []).append(item)
 
             # Convert the grouped data to a list of tuples
-            grouped_data = list(grouped_data.items())
+            grouped_data = list(groups.items())
 
         limit_value = self.config.get("limit")
         if limit_value is not None:
@@ -340,7 +335,7 @@ class ReduceOperation(BaseOperation):
                     self.status.start()
 
         def process_group(
-            key: tuple, group_elems: list[dict]
+            key: Any, group_elems: list[dict]
         ) -> tuple[dict | None, float]:
             group_list, retrieval_context, total_cost = self._prepare_reduce_group(
                 key, group_elems, input_schema
@@ -351,9 +346,7 @@ class ReduceOperation(BaseOperation):
                 result, prompts, cost = self._parallel_fold_and_merge(
                     key, group_list, retrieval_context
                 )
-            elif self.config.get("fold_batch_size", None) and self.config.get(
-                "fold_batch_size"
-            ) >= len(group_list):
+            elif (self.config.get("fold_batch_size") or 0) >= len(group_list):
                 # If the fold batch size is greater than or equal to the number of items in the group,
                 # we can just run a single fold operation
                 result, prompt, cost = self._batch_reduce(
@@ -659,7 +652,7 @@ class ReduceOperation(BaseOperation):
 
     def _parallel_fold_and_merge(
         self, key: tuple, group_list: list[dict], retrieval_context: str
-    ) -> tuple[dict | None, float]:
+    ) -> tuple[dict | None, list[str], float]:
         """
         Perform parallel folding and merging on a group of items.
 

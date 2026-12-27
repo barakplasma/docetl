@@ -1,7 +1,6 @@
 import json
 import re
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from pydantic import BaseModel, Field
 
@@ -27,7 +26,7 @@ class CascadeFilteringDirective(Directive):
         default="When you have an expensive Filter operation (using costly models or complex prompts) and the data contains patterns that allow for cheaper pre-filtering. The pre-filters must have high recall (not dropping valid documents) but can have lower precision, as the final filter provides the actual precision."
     )
 
-    instantiate_schema_type: Type[BaseModel] = Field(
+    instantiate_schema_type: type[BaseModel] = Field(
         default=CascadeFilteringInstantiateSchema
     )
 
@@ -170,7 +169,7 @@ class CascadeFilteringDirective(Directive):
         """
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="single_filter_cascade",
@@ -195,7 +194,7 @@ class CascadeFilteringDirective(Directive):
     def __hash__(self):
         return hash("CascadeFilteringDirective")
 
-    def _extract_input_keys(self, prompt: str) -> List[str]:
+    def _extract_input_keys(self, prompt: str) -> list[str]:
         """Extract input field names from a Jinja2 prompt template."""
         # Match {{ input.fieldname }} patterns
         pattern = r"\{\{\s*input\.(\w+)\s*\}\}"
@@ -203,7 +202,7 @@ class CascadeFilteringDirective(Directive):
         return list(set(matches))  # Return unique field names
 
     def to_string_for_instantiate(
-        self, target_ops_configs: List[Dict], pipeline_code: Dict = None
+        self, target_ops_configs: list[dict], pipeline_code: dict | None = None
     ) -> str:
         """Generate prompt for agent to analyze data and create cascade filters."""
         assert (
@@ -263,11 +262,11 @@ The target filter '{op['name']}' fits into this broader pipeline. Consider what 
 
     def llm_instantiate(
         self,
-        target_ops_configs: List[Dict],
+        target_ops_configs: list[dict],
         input_file_path: str,
         agent_llm: str,
         message_history: list | None = None,
-        pipeline_code: Dict = None,
+        pipeline_code: dict | None = None,
     ):
         """Use agentic approach to analyze data and generate cascade filters."""
         if message_history is None:
@@ -348,11 +347,11 @@ The target filter '{op['name']}' fits into this broader pipeline. Consider what 
 
     def apply(
         self,
-        global_default_model: str,
-        ops_list: List[Dict],
-        target_ops: List[str],
+        global_default_model: str | None,
+        ops_list: list[dict],
+        target_ops: list[str],
         rewrite: CascadeFilteringInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """Apply the directive by injecting pre-filters before the target filter."""
         new_ops_list = []
 
@@ -393,11 +392,11 @@ The target filter '{op['name']}' fits into this broader pipeline. Consider what 
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
-        global_default_model: str = None,
+        global_default_model: str | None = None,
         **kwargs,
     ):
         """

@@ -1,6 +1,6 @@
+from typing import Any
 import json
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from litellm import completion
 from pydantic import BaseModel, Field
@@ -34,7 +34,7 @@ class DocSummarizationDirective(Directive):
         )
     )
 
-    instantiate_schema_type: Type[BaseModel] = Field(
+    instantiate_schema_type: type[BaseModel] = Field(
         default=DocSummarizationInstantiateSchema
     )
 
@@ -78,7 +78,7 @@ class DocSummarizationDirective(Directive):
         """,
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="medical_pipeline_analysis",
@@ -198,7 +198,7 @@ class DocSummarizationDirective(Directive):
         return hash("DocSummarizationDirective")
 
     def to_string_for_instantiate(
-        self, operators: List[Dict], target_ops: List[str]
+        self, operators: list[dict], target_ops: list[str]
     ) -> str:
         """
         Generate a prompt for an agent to instantiate this directive.
@@ -233,8 +233,8 @@ class DocSummarizationDirective(Directive):
 
     def llm_instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
     ):
@@ -264,7 +264,7 @@ class DocSummarizationDirective(Directive):
 
         last_error = None
         for _ in range(MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS):
-            resp = completion(
+            resp: Any = completion(
                 model=agent_llm,
                 messages=message_history,
                 response_format=DocSummarizationInstantiateSchema,
@@ -288,11 +288,11 @@ class DocSummarizationDirective(Directive):
 
     def apply(
         self,
-        global_default_model: str,
-        ops_list: List[Dict],
+        global_default_model: str | None,
+        ops_list: list[dict],
         target_op: str,
         rewrite: DocSummarizationInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         Apply the directive to the pipeline config by adding a summarization Map operator at the start.
         """
@@ -316,11 +316,11 @@ class DocSummarizationDirective(Directive):
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
-        global_default_model: str = None,
+        global_default_model: str | None = None,
         **kwargs,
     ):
         """

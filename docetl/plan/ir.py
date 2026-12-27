@@ -91,8 +91,8 @@ class ScanNode(PlanNode):
 class JoinNode(PlanNode):
     """Two-input equijoin. ``inputs`` is [left, right]."""
 
-    left_ref: str = ""
-    right_ref: str = ""
+    left_ref: str | None = ""
+    right_ref: str | None = ""
     entry_config: dict[str, Any] = field(default_factory=dict)
 
 
@@ -201,8 +201,8 @@ class LogicalPlan:
         for other in self.steps:
             if other.input_ref == step.name:
                 other.input_ref = step.input_ref
-            if other.is_join_headed:
-                join = other.nodes[0]
+            join = other.nodes[0] if other.nodes else None
+            if isinstance(join, JoinNode):
                 if join.left_ref == step.name:
                     join.left_ref = step.input_ref
                 if join.right_ref == step.name:

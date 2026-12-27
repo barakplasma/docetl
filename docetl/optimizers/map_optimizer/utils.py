@@ -5,7 +5,6 @@ from typing import Any
 import jinja2
 from rich.console import Console
 
-from docetl.operations import get_operation
 from docetl.optimizers.utils import LLMClient
 
 
@@ -22,10 +21,6 @@ def generate_and_validate_prompt(
     base_prompt: str,
     system_prompt: str,
     parameters: dict[str, Any],
-    op_config: dict[str, Any],
-    is_metadata: bool,
-    config: dict[str, Any],
-    max_threads: int,
     console: Console,
     inclusion_strings: list | None = None,
 ) -> dict[str, Any]:
@@ -43,40 +38,18 @@ def generate_and_validate_prompt(
                 system_prompt,
                 parameters,
             )
-            result = json.loads(response.choices[0].message.content)
+            content = response.choices[0].message.content
+            result = json.loads(content)
             for inclusion_string in inclusion_strings:
                 assert inclusion_string in str(result)
 
             chat_history += [
-                {"role": "assistant", "content": result},
+                {"role": "assistant", "content": content},
             ]
 
-            # Create a dummy operation to test the prompt
-            dummy_op_config = {**op_config}  # Create a deep copy
-            if is_metadata:
-                dummy_op_config.update(
-                    {
-                        "type": "map",
-                        "prompt": result["metadata_prompt"],
-                        "output": {"schema": result["output_schema"]},
-                    }
-                )
-            else:
-                dummy_op_config.update(
-                    {
-                        "type": "reduce",
-                        "prompt": result["combine_prompt"],
-                        "reduce_key": result["reduce_key"],
-                    }
-                )
-
-            operation_class = get_operation(dummy_op_config["type"])
-            operation_class(
-                dummy_op_config,
-                config.get("default_model", "gpt-6-luna"),
-                max_threads,
-                console,
-            )
+            for key, value in result.items():
+                if key.endswith("prompt"):
+                    jinja2.Template(value)
 
             # If we reach here, the prompt is valid
             return result
@@ -85,10 +58,8 @@ def generate_and_validate_prompt(
             error_message = f"Invalid Jinja2 template: {str(e)}"
         except AssertionError:
             error_message = f"Generated prompt does not include all required strings: {inclusion_strings}"
-        except Exception as e:
-            # We only care about jinja errors
-            console.log(f"Error: {e}")
-            return result
+        except json.JSONDecodeError as e:
+            error_message = f"The response is not valid JSON: {str(e)}"
 
         # Print the error message to the console
         console.log(f"[bold red]Error:[/bold red] {error_message}")

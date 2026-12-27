@@ -1,7 +1,7 @@
 # Load environment variables from .env file
 include .env
 
-.PHONY: tests tests-basic lint install mypy update install-ui run-ui-dev run-ui docker docker-clean test-aws docs-serve help
+.PHONY: tests tests-basic lint install ty update install-ui run-ui-dev run-ui docker docker-clean test-aws docs-serve help
 
 # Test commands
 tests:
@@ -23,8 +23,8 @@ install:
 	export PATH=$$HOME/.local/bin:$$PATH && uv sync --all-groups --all-extras
 	export PATH=$$HOME/.local/bin:$$PATH && uv run pre-commit install
 
-mypy:
-	uv run python scripts/check_mypy.py
+ty:
+	uv run ty check
 
 update:
 	uv lock --upgrade
@@ -126,7 +126,7 @@ help:
 	@echo "  make tests-basic  : Run basic tests"
 	@echo "  make lint         : Run linter"
 	@echo "  make install      : Install dependencies using uv"
-	@echo "  make mypy         : Run mypy for type checking"
+	@echo "  make ty           : Check types with ty"
 	@echo "  make update       : Update dependencies"
 	@echo "  make install-ui   : Install UI dependencies"
 	@echo "  make run-ui-dev   : Run UI development server"

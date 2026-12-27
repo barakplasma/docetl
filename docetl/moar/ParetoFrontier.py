@@ -1,5 +1,7 @@
+from docetl.reasoning_optimizer.directives import Directive
 import os
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Optional
+from collections.abc import Callable
 
 import matplotlib
 
@@ -20,11 +22,11 @@ class ParetoFrontier:
 
     def __init__(
         self,
-        action_rewards: Dict[str, float],
-        action_cost_changes: Dict[str, float],
-        action_accuracy_changes: Dict[str, float],
+        action_rewards: dict[Directive, float],
+        action_cost_changes: dict[Directive, float],
+        action_accuracy_changes: dict[Directive, float],
         dataset_name: str,
-        evaluate_func: Callable[[str], Dict[str, Any]],
+        evaluate_func: Callable[[str], dict[str, Any]],
         console=None,
     ):
         """
@@ -56,11 +58,11 @@ class ParetoFrontier:
         }
 
         # Internal state
-        self.plans: List[Node] = []
-        self.plans_accuracy: Dict[Node, float] = {}
-        self.plans_cost: Dict[Node, float] = {}  # Real costs
-        self.frontier_plans: List[Node] = []  # List of nodes on frontier
-        self.frontier_data: List[List[int]] = (
+        self.plans: list[Node] = []
+        self.plans_accuracy: dict[Node, float] = {}
+        self.plans_cost: dict[Node, float] = {}  # Real costs
+        self.frontier_plans: list[Node] = []  # List of nodes on frontier
+        self.frontier_data: list[list[float | None]] = (
             []
         )  # List of [acc, real_cost] of nodes on frontier
         self.action_rewards = action_rewards
@@ -68,13 +70,13 @@ class ParetoFrontier:
         self.action_accuracy_changes = action_accuracy_changes
 
         # Distance to current Pareto frontier: positive for on-frontier, negative for off-frontier
-        self.node_distances: Dict[Node, float] = {}
+        self.node_distances: dict[Node, float] = {}
 
         # Root plan reference point
         self.root_accuracy: Optional[float] = None
         self.root_cost: Optional[float] = None
 
-    def add_plan_f1(self, node: Node, accuracy: float) -> Tuple[Dict[Node, int], bool]:
+    def add_plan_f1(self, node: Node, accuracy: float) -> tuple[dict[Node, int], bool]:
         """
         Add a new plan (Node) to the frontier with pre-evaluated accuracy.
 
@@ -101,7 +103,7 @@ class ParetoFrontier:
         affected_nodes, is_frontier_updated = self.update_pareto_frontier_HV(node)
         return affected_nodes, is_frontier_updated
 
-    def get_all_plans_summary(self) -> List[Dict[str, Any]]:
+    def get_all_plans_summary(self) -> list[dict[str, Any]]:
         """
         Get summary of all plans with their metrics.
 
@@ -187,7 +189,7 @@ class ParetoFrontier:
                 )
                 self.action_accuracy_changes[action] += accuracy_change
 
-    def update_pareto_frontier_HV(self, new_node) -> Tuple[Dict[Node, int], bool]:
+    def update_pareto_frontier_HV(self, new_node) -> tuple[dict[Node, int], bool]:
         """
         Update the Pareto frontier based on current plans and calculate hyper-volume indicator.
         """

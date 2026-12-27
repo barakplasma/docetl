@@ -1,6 +1,6 @@
+from typing import Any
 import json
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from litellm import completion
 from pydantic import BaseModel, Field
@@ -28,7 +28,7 @@ class DeterministicDocCompressionDirective(Directive):
         default="When documents contain identifiable patterns or keywords and you want to reduce token costs for downstream LLM operations while improving accuracy by eliminating distracting irrelevant content"
     )
 
-    instantiate_schema_type: Type[BaseModel] = Field(
+    instantiate_schema_type: type[BaseModel] = Field(
         default=DeterministicDocCompressionInstantiateSchema
     )
 
@@ -109,7 +109,7 @@ def transform(input_doc):
         """
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="detailed_merger_agreement_analysis",
@@ -194,7 +194,7 @@ def transform(input_doc):
     def __hash__(self):
         return hash("DeterministicDocCompressionDirective")
 
-    def to_string_for_instantiate(self, target_ops_configs: List[Dict]) -> str:
+    def to_string_for_instantiate(self, target_ops_configs: list[dict]) -> str:
         """
         Generate a prompt that asks the agent to output the instantiate schema.
         This prompt explains to the LLM what configuration it needs to generate.
@@ -242,7 +242,7 @@ def transform(input_doc):
 
     def llm_instantiate(
         self,
-        target_ops_configs: List[Dict],
+        target_ops_configs: list[dict],
         agent_llm: str,
         message_history: list | None = None,
     ):
@@ -264,7 +264,7 @@ def transform(input_doc):
 
         last_error = None
         for _ in range(MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS):
-            resp = completion(
+            resp: Any = completion(
                 model=agent_llm,
                 messages=message_history,
                 response_format=DeterministicDocCompressionInstantiateSchema,
@@ -292,11 +292,11 @@ def transform(input_doc):
 
     def apply(
         self,
-        global_default_model: str,
-        ops_list: List[Dict],
-        target_ops: List[str],
+        global_default_model: str | None,
+        ops_list: list[dict],
+        target_ops: list[str],
         rewrite: DeterministicDocCompressionInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         Apply the directive using the instantiate schema configuration.
         Inserts a Code Map operation before the first target operation.
@@ -322,11 +322,11 @@ def transform(input_doc):
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
-        global_default_model: str = None,
+        global_default_model: str | None = None,
         **kwargs,
     ):
         """

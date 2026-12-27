@@ -66,7 +66,7 @@ class RankOperation(BaseOperation):
             str: The extracted content as a string.
         """
         if not input_keys:
-            input_keys = document.keys()
+            input_keys = list(document)
         content_parts = []
         for key in input_keys:
             try:
@@ -83,7 +83,7 @@ class RankOperation(BaseOperation):
         model: str,
         timeout_seconds: int = 120,
         batch_label: str = "Batch",  # Added parameter for identifying which batch is being processed
-    ) -> tuple[list[int], float]:
+    ) -> tuple[list[int] | None, float]:
         """
         Uses an LLM to rank a batch of documents according to the given criteria and direction.
 
@@ -911,7 +911,7 @@ class RankOperation(BaseOperation):
 
     def _execute_picky_window(
         self, window_docs: list[dict], num_top_items: int
-    ) -> list[int]:
+    ) -> tuple[list[int], float]:
         """
         Asks the LLM to pick the top N items from a window of documents and returns
         indices to those documents within the window.

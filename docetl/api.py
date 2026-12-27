@@ -1,5 +1,6 @@
 """High-level API for defining, optimizing, and running DocETL pipelines."""
 
+from collections.abc import Sequence
 import inspect
 import os
 from typing import TYPE_CHECKING, Any, Callable
@@ -62,7 +63,7 @@ class Pipeline:
         operations: list[OpType],
         steps: list[PipelineStep],
         output: PipelineOutput,
-        parsing_tools: list[ParsingTool | Callable] | None = None,
+        parsing_tools: Sequence[ParsingTool | Callable] | None = None,
         default_model: str | None = None,
         rate_limits: dict[str, int] | None = None,
         optimizer_config: dict[str, Any] | None = None,
@@ -78,7 +79,8 @@ class Pipeline:
                 tool
                 if isinstance(tool, ParsingTool)
                 else ParsingTool(
-                    name=tool.__name__, function_code=inspect.getsource(tool)
+                    name=getattr(tool, "__name__"),
+                    function_code=inspect.getsource(tool),
                 )
             )
             for tool in (parsing_tools or [])
@@ -232,11 +234,11 @@ class Pipeline:
             yaml_file_suffix=self.name,
             max_threads=max_threads,
         )
-        optimized_config, _ = runner.optimize(
+        optimized_config: Any = runner.optimize(
             resume=resume,
             return_pipeline=False,
             save_path=save_path,
-        )
+        )[0]
 
         updated = Pipeline(
             name=self.name,

@@ -20,9 +20,7 @@ class PlanGenerator:
         llm_client: LLMClient,
         console: Console,
         config: dict[str, Any],
-        run_operation: Callable[
-            [dict[str, Any], list[dict[str, Any]]], list[dict[str, Any]]
-        ],
+        run_operation: Callable[..., list[dict[str, Any]]],
         max_threads: int,
         is_filter: bool = False,
         depth: int = 1,

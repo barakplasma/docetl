@@ -141,7 +141,7 @@ class UnnestOperation(BaseOperation):
             path = ()
         key = path[0] if len(path) == 1 else None
         declared = result.get(key)
-        if isinstance(declared, str):
+        if key is not None and isinstance(declared, str):
             # list[X] fields become one X per row
             match = re.fullmatch(r"list\[(.+)\]", declared.strip())
             if match:

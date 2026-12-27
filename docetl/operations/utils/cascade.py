@@ -31,7 +31,8 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
-from typing import Any, Callable, Hashable, Optional
+from typing import Any, Optional
+from collections.abc import Callable, Hashable
 
 import numpy as np
 from BARGAIN.models.AbstractModels import Oracle as _BargainOracle
@@ -67,8 +68,8 @@ class _ProxyAdapter(_BargainProxy):
         self._console = console
         self._max_threads = max_threads
 
-    def proxy_func(self, data_record):
-        label, score = self._predict_fn(data_record)
+    def proxy_func(self, input):
+        label, score = self._predict_fn(input)
         if self._positive_label is not None:
             return (1 if label == self._positive_label else 0), score
         return label, score
@@ -133,8 +134,8 @@ class _OracleAdapter(_BargainOracle):
             return 1 if raw_label == self._positive_label else 0
         return raw_label
 
-    def oracle_func(self, data_record, proxy_output):
-        oracle_output = self._label(data_record)
+    def oracle_func(self, input, proxy_output):
+        oracle_output = self._label(input)
         is_correct = oracle_output == proxy_output
         return is_correct, oracle_output
 
@@ -368,13 +369,14 @@ class CategoricalCascade:
             delta=self.spec.delta,
             M=self.spec.n_thresholds,
             verbose=False,
-            seed=None,
+            seed=None,  # ty: ignore[invalid-argument-type]  # None is unseeded
         )
 
         if self._console:
             self._console.log("[dim]Cascade: determining confidence threshold...[/dim]")
 
-        labels, used_oracle = bargain.process(items, return_oracle_usage=True)
+        result: Any = bargain.process(items, return_oracle_usage=True)
+        labels, used_oracle = result
         threshold = self._compute_accuracy_threshold(proxy, used_oracle)
 
         if self._console:
@@ -445,7 +447,7 @@ class CategoricalCascade:
             budget=self.spec.label_budget,
             M=self.spec.n_thresholds,
             eta=0,
-            seed=None,
+            seed=None,  # ty: ignore[invalid-argument-type]  # None is unseeded
         )
         return self._run_positive_set(items, bargain, proxy, oracle, "precision")
 
@@ -460,7 +462,7 @@ class CategoricalCascade:
             target=self.spec.target,
             budget=self.spec.label_budget,
             beta=0,
-            seed=None,
+            seed=None,  # ty: ignore[invalid-argument-type]  # None is unseeded
         )
         return self._run_positive_set(items, bargain, proxy, oracle, "recall")
 

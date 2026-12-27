@@ -32,8 +32,8 @@ from docetl.utils import (
 )
 
 # Global variables to store shared data
-_right_data = None
-_blocking_conditions = None
+_right_data: list[dict[str, Any]] = []
+_blocking_conditions: list[str] = []
 
 
 def init_worker(right_data, blocking_conditions):
@@ -89,9 +89,12 @@ class EquijoinOperation(BaseOperation, CascadeMixin):
 
         @model_validator(mode="after")
         def validate_decision_model_constraints(self) -> Any:
-            if uses_decision_model(
-                {"decision_model": self.decision_model}, self.comparison_model
-            ) and self.gleaning is not None:
+            if (
+                uses_decision_model(
+                    {"decision_model": self.decision_model}, self.comparison_model
+                )
+                and self.gleaning is not None
+            ):
                 raise ValueError(
                     "Decision models do not support 'gleaning' on equijoin."
                 )
@@ -270,7 +273,7 @@ class EquijoinOperation(BaseOperation, CascadeMixin):
         )
         return [bool(lbl) for lbl in result.labels], cost
 
-    def execute(
+    def execute(  # ty: ignore[incompatible-method-override]  # joins take two inputs
         self, left_data: list[dict], right_data: list[dict]
     ) -> tuple[list[dict], float]:
         """
@@ -757,7 +760,7 @@ def stratified_length_sample(
     blocked_pairs: list[tuple[dict, dict]],
     limit_comparisons: int,
     sample_size: int = 1000,
-    console: Console = None,
+    console: Console | None = None,
 ) -> list[tuple[dict, dict]]:
     """
     Samples pairs stratified by the smaller cardinality relation,

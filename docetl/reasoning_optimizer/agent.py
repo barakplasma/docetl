@@ -1,8 +1,8 @@
+from typing import Any
 import json
 import os
 import threading
 import time
-from typing import Dict, List
 
 import litellm
 import yaml
@@ -21,7 +21,7 @@ from .op_descriptions import *  # noqa: F403
 # argparse removed - use experiments/reasoning/run_baseline.py for CLI
 
 # Global dictionary of rate limiters per model
-model_rate_limiters: Dict[str, "TokenRateLimiter"] = {}
+model_rate_limiters: dict[str, "TokenRateLimiter"] = {}
 # Use environment variable or default to current directory
 data_dir = os.environ.get("EXPERIMENT_DATA_DIR", "./data/")
 
@@ -109,7 +109,7 @@ def _trim_history(history: list, keep_system_first: bool = True) -> list:
 
 class ResponseFormat(BaseModel):
     directive: str
-    operators: List[str]
+    operators: list[str]
 
 
 def get_openai_response(
@@ -204,7 +204,7 @@ def get_openai_response(
     num_tokens = count_tokens(messages)
     print(f"Token count for current messages: {num_tokens}")
     # litellm._turn_on_debug()
-    response = litellm.completion(
+    response: Any = litellm.completion(
         model=model,
         messages=messages,
         response_format=ResponseFormat,
@@ -403,7 +403,9 @@ def run_single_iteration(
             dataset=dataset,
         )
         # Update pipeline steps to reflect new operation names
-        update_pipeline(orig_config, new_ops_list, target_ops, old_ops_list=orig_operators)
+        update_pipeline(
+            orig_config, new_ops_list, target_ops, old_ops_list=orig_operators
+        )
 
         # Apply special post-processing for chaining directive
         if directive == "chaining":

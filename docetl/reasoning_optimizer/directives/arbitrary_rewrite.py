@@ -1,5 +1,4 @@
 import json
-from typing import Dict, List, Type
 
 from pydantic import BaseModel, Field
 
@@ -26,7 +25,7 @@ class ArbitraryRewriteDirective(Directive):
         default="When you identify obvious optimizations that can make the pipeline cheaper or more accurate, but they don't fit into existing directive patterns. Use this for complex multi-operation changes, reordering operations, consolidating redundant operations, or making systematic improvements across the pipeline."
     )
 
-    instantiate_schema_type: Type[BaseModel] = Field(
+    instantiate_schema_type: type[BaseModel] = Field(
         default=ArbitraryRewriteInstantiateSchema
     )
 
@@ -104,7 +103,7 @@ class ArbitraryRewriteDirective(Directive):
         """
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="consolidate_operations",
@@ -139,8 +138,8 @@ class ArbitraryRewriteDirective(Directive):
         return hash("ArbitraryRewriteDirective")
 
     def _order_ops_by_pipeline_steps(
-        self, ops_list: List[Dict], pipeline_code: Dict = None
-    ) -> List[Dict]:
+        self, ops_list: list[dict], pipeline_code: dict | None = None
+    ) -> list[dict]:
         """Order operations according to pipeline steps if pipeline_code is provided."""
         if not (
             pipeline_code
@@ -175,7 +174,7 @@ class ArbitraryRewriteDirective(Directive):
         return ordered_ops
 
     def to_string_for_instantiate(
-        self, pipeline_ops: List[Dict], pipeline_code: Dict = None
+        self, pipeline_ops: list[dict], pipeline_code: dict | None = None
     ) -> str:
         """Generate prompt for agent to analyze pipeline and propose edits."""
 
@@ -226,11 +225,11 @@ class ArbitraryRewriteDirective(Directive):
 
     def llm_instantiate(
         self,
-        pipeline_ops: List[Dict],
+        pipeline_ops: list[dict],
         input_file_path: str,
         agent_llm: str,
         message_history: list | None = None,
-        pipeline_code: Dict = None,
+        pipeline_code: dict | None = None,
     ):
         """Use agentic approach to analyze pipeline and generate edits."""
         if message_history is None:
@@ -289,9 +288,9 @@ class ArbitraryRewriteDirective(Directive):
 
     def apply(
         self,
-        ops_list: List[Dict],
+        ops_list: list[dict],
         rewrite: ArbitraryRewriteInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """Apply the search/replace edits to the pipeline."""
         # Convert operations list to JSON string with consistent formatting
         pipeline_json = json.dumps(ops_list, indent=4)
@@ -325,8 +324,8 @@ class ArbitraryRewriteDirective(Directive):
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str] = None,
+        operators: list[dict],
+        target_ops: list[str] | None = None,
         agent_llm: str = "gpt-6-luna",
         message_history: list | None = None,
         **kwargs,

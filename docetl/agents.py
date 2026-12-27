@@ -118,7 +118,7 @@ def as_tool(
     """Convert a typed Python callable into a DocETL tool."""
     if isinstance(function, Tool):
         return function
-    tool_name = name or function.__name__
+    tool_name = name or getattr(function, "__name__")
     tool_description = description or inspect.getdoc(function) or tool_name
     tool_parameters = parameters or _get_parameters_schema(function)
     return Tool(
@@ -248,7 +248,7 @@ def _get_callable_hash(function: Callable[..., Any]) -> str:
     except Exception:
         source = repr(function)
     signature = str(inspect.signature(function))
-    payload = f"{function.__module__}.{function.__qualname__}{signature}\n{source}"
+    payload = f"{function.__module__}.{getattr(function, '__qualname__')}{signature}\n{source}"
     return hashlib.sha256(payload.encode()).hexdigest()
 
 

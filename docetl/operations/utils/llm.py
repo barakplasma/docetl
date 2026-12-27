@@ -22,7 +22,7 @@ class InvalidOutputError(Exception):
     def __init__(
         self,
         message: str,
-        output: str,
+        output: Any,
         expected_schema: dict[str, Any],
         messages: list[dict[str, str]],
         tools: list[dict[str, str]] | None = None,
@@ -47,7 +47,7 @@ class InvalidOutputError(Exception):
 def timeout(seconds):
     def decorator(func):
         def wrapper(*args, **kwargs):
-            result = [TimeoutError("Function call timed out")]
+            result: list[Any] = [TimeoutError("Function call timed out")]
 
             def target():
                 try:

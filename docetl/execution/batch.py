@@ -16,12 +16,12 @@ import random
 import subprocess
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from typing import Any, Iterable, Iterator, TypeVar
+from typing import Any, Iterable, TypeVar
 from weakref import WeakValueDictionary
 
 from .models import SCHEDULING_ONLY_CONFIG_KEYS
@@ -270,7 +270,7 @@ def _provider_kwargs(config: dict[str, Any]) -> dict[str, Any]:
 
 
 @contextmanager
-def _job_lock(job_dir: Path) -> Iterator[None]:
+def _job_lock(job_dir: Path) -> Generator[None, None, None]:
     """Serialize identical submissions in this process and on POSIX hosts.
 
     The filesystem lock prevents two local runners sharing ``work_dir`` from
@@ -390,7 +390,9 @@ def _execute_provider_batch(
     if status != "completed":
         # Record the rows that never ran, so that a rerun submits them again
         # instead of polling a job that has already ended.
-        answered = {row.get("custom_id") for row in map(json.loads, errors.splitlines())}
+        answered = {
+            row.get("custom_id") for row in map(json.loads, errors.splitlines())
+        }
         if output_path.exists():
             answered |= {row.get("custom_id") for row in _read_jsonl(output_path)}
         errors = errors.rstrip("\n") + "\n" if errors.strip() else ""

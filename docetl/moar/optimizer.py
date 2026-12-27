@@ -30,12 +30,14 @@ Usage::
 
 from __future__ import annotations
 
+from docetl.reasoning_optimizer.directives import Directive
 import json
 import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Union
+from typing import TYPE_CHECKING, Any, Optional, Union
+from collections.abc import Callable
 
 import yaml
 
@@ -88,8 +90,8 @@ class MOARResult:
     or inspect all explored plans with ``to_df()``.
     """
 
-    frontier: List[OptimizedPipeline] = field(default_factory=list)
-    all_plans: List[OptimizedPipeline] = field(default_factory=list)
+    frontier: list[OptimizedPipeline] = field(default_factory=list)
+    all_plans: list[OptimizedPipeline] = field(default_factory=list)
     total_search_cost: float = 0.0
     iterations: int = 0
     duration_seconds: float = 0.0
@@ -220,10 +222,10 @@ class MOAROptimizer:
 
     def __init__(
         self,
-        pipeline: Union["Pipeline", str, Path, Dict[str, Any]],
-        eval_fn: Union[Callable[[str], Dict[str, Any]], str, Path],
+        pipeline: Union["Pipeline", str, Path, dict[str, Any]],
+        eval_fn: Union[Callable[[str], dict[str, Any]], str, Path],
         metric_key: str,
-        models: Optional[List[str]] = None,
+        models: Optional[list[str]] = None,
         agent_model: Optional[str] = None,
         max_iterations: int = 20,
         save_dir: Optional[Union[str, Path]] = None,
@@ -268,7 +270,7 @@ class MOAROptimizer:
 
     def _resolve_pipeline(
         self,
-        pipeline: Union["Pipeline", str, Path, Dict[str, Any]],
+        pipeline: Union["Pipeline", str, Path, dict[str, Any]],
         save_dir: Optional[Union[str, Path]],
     ) -> str:
         """Convert pipeline input to a resolved YAML file path."""
@@ -303,7 +305,7 @@ class MOAROptimizer:
         self,
         eval_fn: Union[Callable, str, Path],
         dataset_path: Optional[Union[str, Path]],
-    ) -> Callable[[str], Dict[str, Any]]:
+    ) -> Callable[[str], dict[str, Any]]:
         """Normalize eval_fn to internal signature ``(results_path) -> dict``.
 
         Accepts:
@@ -316,7 +318,8 @@ class MOAROptimizer:
         if callable(eval_fn):
             import inspect
 
-            sig = inspect.signature(eval_fn)
+            fn: Any = eval_fn
+            sig = inspect.signature(fn)
             params = [
                 p
                 for p in sig.parameters.values()
@@ -328,11 +331,11 @@ class MOAROptimizer:
                     ds_path, _ = self._infer_dataset_info()
                 captured_ds_path = ds_path
 
-                def _wrapped(results_file_path: str) -> Dict[str, Any]:
-                    return eval_fn(captured_ds_path, results_file_path)
+                def _wrapped(results_file_path: str) -> dict[str, Any]:
+                    return fn(captured_ds_path, results_file_path)
 
                 return _wrapped
-            return eval_fn
+            return fn
 
         from docetl.utils_evaluation import load_custom_evaluate_func
 
@@ -410,7 +413,7 @@ class MOAROptimizer:
             dataset_data[:5] if isinstance(dataset_data, list) else dataset_data
         )
 
-        available_actions = set(ALL_DIRECTIVES)
+        available_actions: set[Directive] = set(ALL_DIRECTIVES)
 
         DOCETL_CONSOLE.log(
             f"[bold blue]MOAROptimizer: starting search "

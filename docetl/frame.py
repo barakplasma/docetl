@@ -135,6 +135,7 @@ class Frame:
         # the Frame and take precedence over the docetl.<attr> globals.
         self._settings = _settings or {}
         self._total_cost: float = 0.0
+        self._search_results: Any = None
         self._token_usage: dict[str, dict[str, int]] = {}
         # Memoized (config key, output, cost, token usage) of the last
         # execution — terminal actions on an unchanged config reuse it.
@@ -146,7 +147,7 @@ class Frame:
         self._sample_cache: dict[int, Frame] = {}
 
     def _copy(self, **overrides) -> Frame:
-        kw = dict(
+        kw: dict[str, Any] = dict(
             datasets=self._datasets,
             operations=list(self._operations),
             steps=list(self._steps),
@@ -213,7 +214,11 @@ class Frame:
         return new
 
     def _append_equijoin(
-        self, name: str | None, left: str, right: str, config: dict[str, Any]
+        self,
+        name: str | None,
+        left: str | None,
+        right: str | None,
+        config: dict[str, Any],
     ) -> Frame:
         name_val, new_counter = (
             self._auto_name("equijoin") if name is None else (name, self._op_counter)
@@ -322,7 +327,7 @@ class Frame:
             else ds_ren.get(right._first_dataset, right._first_dataset)
         )
 
-        kw = dict(
+        kw: dict[str, Any] = dict(
             datasets=datasets,
             operations=operations,
             steps=steps,
@@ -1358,10 +1363,12 @@ class Frame:
             entries = step.get("operations", [])
             if entries and isinstance(entries[0], dict):
                 cur = next(iter(entries[0].values())).get("right")
-                while cur in steps_by_name and cur not in right_branch:
+                while (
+                    cur is not None and cur in steps_by_name and cur not in right_branch
+                ):
                     right_branch.add(cur)
                     cur = steps_by_name[cur].get("input")
-                if cur in self._datasets:
+                if cur is not None and cur in self._datasets:
                     branch_sources.add(cur)
 
         def entry_call(entry) -> tuple[str, list[str]] | None:

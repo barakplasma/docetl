@@ -119,7 +119,7 @@ def bash(
             name=name,
             environment={"type": "container_reference", "container_id": container_id},
         )
-    environment: dict[str, Any] = {"type": "container_auto"}
+    environment: Any = {"type": "container_auto"}
     if file_ids:
         environment["file_ids"] = file_ids
     if memory_limit:

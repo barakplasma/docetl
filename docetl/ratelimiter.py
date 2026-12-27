@@ -1,4 +1,5 @@
-import math
+from collections.abc import Awaitable
+import sys
 from inspect import isawaitable
 from typing import Any
 
@@ -6,11 +7,13 @@ import pyrate_limiter
 
 
 class BucketCollection(pyrate_limiter.BucketFactory):
-    def __init__(self, **buckets: dict[str, pyrate_limiter.InMemoryBucket]) -> None:
+    def __init__(self, **buckets: pyrate_limiter.InMemoryBucket) -> None:
         self.clock = pyrate_limiter.TimeClock()
         self.buckets = buckets
 
-    def wrap_item(self, name: str, weight: int = 1) -> pyrate_limiter.RateItem:
+    def wrap_item(
+        self, name: str, weight: int = 1
+    ) -> pyrate_limiter.RateItem | Awaitable[pyrate_limiter.RateItem]:
         now = self.clock.now()
 
         async def wrap_async():
@@ -56,7 +59,7 @@ def create_bucket_factory(rate_limits: dict[str, Any]) -> BucketCollection:
 
     # Add default bucket for unknown parameters
     buckets["unknown"] = pyrate_limiter.InMemoryBucket(
-        [pyrate_limiter.Rate(math.inf, 1)]
+        [pyrate_limiter.Rate(sys.maxsize, 1)]
     )
 
     return BucketCollection(**buckets)

@@ -31,8 +31,8 @@ class OpContainer:
         self.step_name = parts[0]
         self.op_name = parts[1] if len(parts) > 1 else parts[0]
         self.config = config
-        self.children = []
-        self.parent = None
+        self.children: list[OpContainer] = []
+        self.parent: OpContainer | None = None
         self.is_equijoin = config.get("type") == "equijoin"
         self.runner = runner
         self.selectivity = kwargs.get("selectivity", None)
@@ -280,9 +280,10 @@ class OpContainer:
         old_children = self.children
         self.children = []
         parent = self.parent
+        assert parent is not None, "the last operation has a boundary above it"
         parent.children = []
         step = self.step_name
-        new_head = None
+        new_head = parent
 
         for idx, op in enumerate(reversed(optimized_ops)):
             container = OpContainer(f"{step}/{op['name']}", self.runner, op)
@@ -314,7 +315,7 @@ class OpContainer:
             queue.extend(curr.children)
 
     def _pull_children(
-        self, is_build: bool = False, sample_size_needed: int = None
+        self, is_build: bool = False, sample_size_needed: int | None = None
     ) -> tuple:
         if self.is_equijoin:
             assert (
@@ -440,7 +441,7 @@ class OpContainer:
         return output_data, op_cost
 
     def next(
-        self, is_build: bool = False, sample_size_needed: int = None
+        self, is_build: bool = False, sample_size_needed: int | None = None
     ) -> tuple[list[dict], float, str]:
         cached = self._check_caches(is_build, sample_size_needed)
         if cached is not None:
@@ -511,7 +512,7 @@ class OpContainer:
 
 class StepBoundary(OpContainer):
     def next(
-        self, is_build: bool = False, sample_size_needed: int = None
+        self, is_build: bool = False, sample_size_needed: int | None = None
     ) -> tuple[list[dict], float, str]:
 
         output_data, step_cost, step_logs = self.children[0].next(
@@ -569,6 +570,7 @@ def build_operation_graph(runner: DSLRunner) -> None:
             join_node = step.nodes[0]
             assert isinstance(join_node, JoinNode)
 
+            assert join_node.left_ref and join_node.right_ref, "a join names both sides"
             left_scan = _make_scan_container(runner, step_name, join_node.left_ref)
             right_scan = _make_scan_container(runner, step_name, join_node.right_ref)
 

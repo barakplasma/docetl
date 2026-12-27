@@ -9,6 +9,7 @@ the current op without every operation needing bespoke instrumentation.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 import threading
 import time
 import uuid
@@ -31,7 +32,7 @@ class ProgressTracker:
     # -- lifecycle -------------------------------------------------------
     def pipeline_start(
         self,
-        ops: list[
+        ops: Sequence[
             tuple[str, str, str, str | None]
             | tuple[str, str, str, str | None, list[str]]
         ],

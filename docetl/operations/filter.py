@@ -67,8 +67,10 @@ def _decision_unsupported_error(name: str, problems: list[str]) -> ValueError:
 class FilterOperation(MapOperation, CascadeMixin):
     class schema(MapOperation.schema):
         type: str = "filter"
-        prompt: str
-        output: dict[str, Any]
+        prompt: str  # ty: ignore[incompatible-mutable-override]  # required here
+        output: dict[  # ty: ignore[incompatible-mutable-override]  # required here
+            str, Any
+        ]
         cascade: CascadeConfig | None = None
         # Force (true) or forbid (false) the decision-model path; when unset
         # the model name is auto-detected. Needed for gateway aliases.

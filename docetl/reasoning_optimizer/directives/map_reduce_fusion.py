@@ -1,7 +1,7 @@
+from typing import Any
 import json
 import re
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from litellm import completion
 from pydantic import BaseModel, Field
@@ -26,7 +26,7 @@ class MapReduceFusionDirective(Directive):
     when_to_use: str = Field(
         default="There is a Map operation followed by a Reduce operation, and the Reduce step iterates over long documents to extract specific information (e.g., locations, entities, themes) that could be pre-extracted per document in the Map step. This makes the Reduce operation more efficient and focused. The target operators must be a Map operator followed by a Reduce operator. When selecting this directive, specify the Map and Reduce operators as the target operators."
     )
-    instantiate_schema_type: Type[BaseModel] = MapReduceFusionInstantiateSchema
+    instantiate_schema_type: type[BaseModel] = MapReduceFusionInstantiateSchema
 
     example: str = Field(
         default=(
@@ -66,7 +66,7 @@ class MapReduceFusionDirective(Directive):
         ),
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="classification_organization_fusion",
@@ -121,7 +121,7 @@ class MapReduceFusionDirective(Directive):
     def __hash__(self):
         return hash("MapReduceFusionDirective")
 
-    def to_string_for_instantiate(self, original_ops: List[Dict]) -> str:
+    def to_string_for_instantiate(self, original_ops: list[dict]) -> str:
         """
         Generate a prompt for an agent to instantiate this directive.
 
@@ -160,8 +160,8 @@ class MapReduceFusionDirective(Directive):
 
     def llm_instantiate(
         self,
-        map_op: Dict,
-        reduce_op: Dict,
+        map_op: dict,
+        reduce_op: dict,
         expected_document_key,
         agent_llm: str,
         message_history: list | None = None,
@@ -196,7 +196,7 @@ class MapReduceFusionDirective(Directive):
 
         last_error = None
         for _ in range(MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS):
-            resp = completion(
+            resp: Any = completion(
                 model=agent_llm,
                 messages=message_history,
                 response_format=MapReduceFusionInstantiateSchema,
@@ -242,11 +242,11 @@ class MapReduceFusionDirective(Directive):
     def apply(
         self,
         global_default_model,
-        ops_list: List[Dict],
+        ops_list: list[dict],
         map_target: str,
         reduce_target: str,
         rewrite: MapReduceFusionInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         Apply the directive to the pipeline config.
         """
@@ -267,7 +267,12 @@ class MapReduceFusionDirective(Directive):
                 reduce_pos = i
                 orig_reduce_op = op
 
-        if map_pos is None or reduce_pos is None:
+        if (
+            orig_map_op is None
+            or orig_reduce_op is None
+            or map_pos is None
+            or reduce_pos is None
+        ):
             raise ValueError(
                 f"Could not find target operations: {map_target}, {reduce_target}"
             )
@@ -309,12 +314,12 @@ class MapReduceFusionDirective(Directive):
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
         optimize_goal="acc",
-        global_default_model: str = None,
+        global_default_model: str | None = None,
         **kwargs,
     ):
         """

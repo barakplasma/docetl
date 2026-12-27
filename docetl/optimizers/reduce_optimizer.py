@@ -10,7 +10,6 @@ from jinja2 import Template
 from litellm import model_cost
 from rich.prompt import Confirm
 
-from docetl.operations.base import BaseOperation
 from docetl.operations.utils import truncate_messages
 from docetl.optimizers.join_optimizer import JoinOptimizer
 from docetl.utils import StageType, count_tokens, extract_jinja_variables
@@ -62,7 +61,7 @@ class ReduceOptimizer:
 
     def should_optimize_helper(
         self, op_config: dict[str, Any], input_data: list[dict[str, Any]]
-    ) -> str:
+    ) -> tuple[dict[str, Any], int, int, str, str, list[dict[str, Any]]]:
         # Check if we're running out of token limits for the reduce prompt
         model = op_config.get("model", self.config.get("default_model", "gpt-6-luna"))
         model_input_context_length = model_cost.get(model, {}).get(
@@ -135,7 +134,7 @@ class ReduceOptimizer:
         ) = self.should_optimize_helper(op_config, input_data)
         if prompt_tokens * 1.5 > model_input_context_length:
             return (
-                "The reduce prompt is likely to exceed the token limit for model {model}.",
+                f"The reduce prompt is likely to exceed the token limit for model {model}.",
                 input_data,
                 original_output,
             )
@@ -283,9 +282,7 @@ class ReduceOptimizer:
         # Prepare the message for the LLM
         messages = [{"role": "user", "content": formatted_prompt}]
 
-        model = self.config.get(
-            "model", self.config.get("default_model", "gpt-6-luna")
-        )
+        model = self.config.get("model", self.config.get("default_model", "gpt-6-luna"))
 
         # Truncate the messages to fit the model's context window
         truncated_messages = truncate_messages(messages, model)
@@ -488,12 +485,7 @@ class ReduceOptimizer:
                 },
             }
             optimized_resolve_config, resolve_cost = JoinOptimizer(
-                self.runner,
-                self.config,
-                resolve_config,
-                self.console,
-                self.llm_client,
-                self.max_threads,
+                self.runner, resolve_config
             ).optimize_resolve(input_data)
             all_cost += resolve_cost
 
@@ -593,7 +585,7 @@ class ReduceOptimizer:
             return should_decompose
 
         decomposition_details = self._get_decomposition_details(op_config, input_data)
-        result = {**should_decompose, **decomposition_details}
+        result: dict[str, Any] = {**should_decompose, **decomposition_details}
         if decomposition_details["sub_group_key"] in op_config["reduce_key"]:
             result["should_decompose"] = False
             result[
@@ -1786,12 +1778,9 @@ Remember, you must fold the new data into the existing output, do not start fres
         plan: dict[str, Any],
         input_data: list[dict[str, Any]],
         validator_prompt: str,
-        validation_inputs: list[dict[str, Any]],
+        validation_inputs: dict[Any, list[dict[str, Any]]],
         return_instance: bool = False,
-    ) -> (
-        tuple[dict[str, Any], float, list[dict[str, Any]]]
-        | tuple[dict[str, Any], float, list[dict[str, Any]], BaseOperation]
-    ):
+    ) -> tuple[Any, ...]:
         """
         Evaluate a single reduce plan using the provided input data and validator prompt.
 

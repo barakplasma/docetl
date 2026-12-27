@@ -62,6 +62,8 @@ class GleaningConfig(BaseModel):
 
 
 class BaseOperationMeta(ABCMeta):
+    schema: type[BaseModel]
+
     def __new__(cls, name, bases, namespace, **kw):
         new_cls = super().__new__(cls, name, bases, namespace, **kw)
         base_op = globals().get("BaseOperation")

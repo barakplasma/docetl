@@ -1,3 +1,4 @@
+from pydantic import Field
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -23,7 +24,7 @@ class LinkResolveOperation(BaseOperation):
         embedding_model: str | None = None
         comparison_model: str | None = None
         compare_batch_size: int | None = None
-        validate: list[str] | None = None
+        validation_rules: list[str] | None = Field(None, alias="validate")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
