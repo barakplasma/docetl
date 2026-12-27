@@ -1,5 +1,5 @@
 # Build stage for Python dependencies
-FROM python:3.11-slim AS python-builder
+FROM python:3.15-slim AS python-builder
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 ENV DOCETL_HOME_DIR="/docetl-data"
@@ -43,7 +43,7 @@ COPY website/ ./
 RUN npm run build
 
 # Final runtime stage
-FROM python:3.11-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 # Install Node.js
 RUN apt-get update && apt-get install -y \
