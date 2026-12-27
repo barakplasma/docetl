@@ -19,7 +19,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { useChat } from "@ai-sdk/react";
+import { useChat } from "@/hooks/use-chat";
 import {
   Send,
   Loader2,
@@ -313,10 +313,10 @@ export default function ScraperPage() {
 
     // Append will trigger the API call and handle streaming
     // isStarting will be reset in onFinish callback
-    await append({
-      role: "user",
-      content: initialMessage,
-    });
+    await append(
+      { role: "user", content: initialMessage },
+      { sessionId: newSessionId }
+    );
   };
 
   // Download functions
@@ -573,9 +573,9 @@ export default function ScraperPage() {
                         )}
                       >
                         {hasContent && (
-                          <ReactMarkdown className="text-sm prose prose-sm max-w-none">
-                            {message.content}
-                          </ReactMarkdown>
+                          <div className="text-sm prose prose-sm max-w-none">
+                            <ReactMarkdown>{message.content}</ReactMarkdown>
+                          </div>
                         )}
                         {hasToolInvocations && message.role === "assistant" && (
                           <div className="mt-2 space-y-1">

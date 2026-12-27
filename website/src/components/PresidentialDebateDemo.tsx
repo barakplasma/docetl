@@ -342,50 +342,51 @@ const PresidentialDebateDemo = () => {
                   </SelectContent>
                 </Select>
                 <div className="h-[400px] overflow-y-auto bg-muted p-4 rounded-md text-left">
-                  <ReactMarkdown
-                    className="prose prose-sm max-w-none"
-                    components={{
-                      h1: ({ ...props }) => (
-                        <h1
-                          className="text-xl font-bold mt-4 mb-2"
-                          {...props}
-                        />
-                      ),
-                      h2: ({ ...props }) => (
-                        <h2
-                          className="text-lg font-semibold mt-3 mb-2"
-                          {...props}
-                        />
-                      ),
-                      h3: ({ ...props }) => (
-                        <h3
-                          className="text-base font-medium mt-2 mb-1"
-                          {...props}
-                        />
-                      ),
-                      h4: ({ ...props }) => (
-                        <h4
-                          className="text-sm font-medium mt-2 mb-1"
-                          {...props}
-                        />
-                      ),
-                      h5: ({ ...props }) => (
-                        <h5
-                          className="text-xs font-medium mt-1 mb-1"
-                          {...props}
-                        />
-                      ),
-                      h6: ({ ...props }) => (
-                        <h6
-                          className="text-xs font-medium mt-1 mb-1"
-                          {...props}
-                        />
-                      ),
-                    }}
-                  >
-                    {reports.find((item) => item.theme === selectedTheme)
-                      ?.report || ""}
-                  </ReactMarkdown>
+                  <div className="prose prose-sm max-w-none">
+                    <ReactMarkdown
+                      components={{
+                        h1: ({ ...props }) => (
+                          <h1
+                            className="text-xl font-bold mt-4 mb-2"
+                            {...props}
+                          />
+                        ),
+                        h2: ({ ...props }) => (
+                          <h2
+                            className="text-lg font-semibold mt-3 mb-2"
+                            {...props}
+                          />
+                        ),
+                        h3: ({ ...props }) => (
+                          <h3
+                            className="text-base font-medium mt-2 mb-1"
+                            {...props}
+                          />
+                        ),
+                        h4: ({ ...props }) => (
+                          <h4
+                            className="text-sm font-medium mt-2 mb-1"
+                            {...props}
+                          />
+                        ),
+                        h5: ({ ...props }) => (
+                          <h5
+                            className="text-xs font-medium mt-1 mb-1"
+                            {...props}
+                          />
+                        ),
+                        h6: ({ ...props }) => (
+                          <h6
+                            className="text-xs font-medium mt-1 mb-1"
+                            {...props}
+                          />
+                        ),
+                      }}
+                    >
+                      {reports.find((item) => item.theme === selectedTheme)
+                        ?.report || ""}
+                    </ReactMarkdown>
+                  </div>
                 </div>
               </TabsContent>
               <TabsContent value="demo-gemini-output" className="mt-4">
@@ -432,49 +433,50 @@ Provide your analysis as a detailed text response, organizing the information by
                   </TooltipProvider>
                 </h3>
                 <div className="h-[400px] overflow-y-auto bg-muted p-4 rounded-md text-left">
-                  <ReactMarkdown
-                    className="prose prose-sm max-w-none"
-                    components={{
-                      h1: ({ ...props }) => (
-                        <h1
-                          className="text-xl font-bold mt-4 mb-2"
-                          {...props}
-                        />
-                      ),
-                      h2: ({ ...props }) => (
-                        <h2
-                          className="text-lg font-semibold mt-3 mb-2"
-                          {...props}
-                        />
-                      ),
-                      h3: ({ ...props }) => (
-                        <h3
-                          className="text-base font-medium mt-2 mb-1"
-                          {...props}
-                        />
-                      ),
-                      h4: ({ ...props }) => (
-                        <h4
-                          className="text-sm font-medium mt-2 mb-1"
-                          {...props}
-                        />
-                      ),
-                      h5: ({ ...props }) => (
-                        <h5
-                          className="text-xs font-medium mt-1 mb-1"
-                          {...props}
-                        />
-                      ),
-                      h6: ({ ...props }) => (
-                        <h6
-                          className="text-xs font-medium mt-1 mb-1"
-                          {...props}
-                        />
-                      ),
-                    }}
-                  >
-                    {geminiResult}
-                  </ReactMarkdown>
+                  <div className="prose prose-sm max-w-none">
+                    <ReactMarkdown
+                      components={{
+                        h1: ({ ...props }) => (
+                          <h1
+                            className="text-xl font-bold mt-4 mb-2"
+                            {...props}
+                          />
+                        ),
+                        h2: ({ ...props }) => (
+                          <h2
+                            className="text-lg font-semibold mt-3 mb-2"
+                            {...props}
+                          />
+                        ),
+                        h3: ({ ...props }) => (
+                          <h3
+                            className="text-base font-medium mt-2 mb-1"
+                            {...props}
+                          />
+                        ),
+                        h4: ({ ...props }) => (
+                          <h4
+                            className="text-sm font-medium mt-2 mb-1"
+                            {...props}
+                          />
+                        ),
+                        h5: ({ ...props }) => (
+                          <h5
+                            className="text-xs font-medium mt-1 mb-1"
+                            {...props}
+                          />
+                        ),
+                        h6: ({ ...props }) => (
+                          <h6
+                            className="text-xs font-medium mt-1 mb-1"
+                            {...props}
+                          />
+                        ),
+                      }}
+                    >
+                      {geminiResult}
+                    </ReactMarkdown>
+                  </div>
                 </div>
               </TabsContent>
               <TabsContent value="demo-code" className="mt-4">
