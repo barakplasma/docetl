@@ -176,5 +176,7 @@ show_error_codes = true
 # Ignore F405 (undefined names from star imports) since we intentionally use star imports
 # in several places for convenience
 [tool.ruff.lint]
+# Pinned so a ruff upgrade cannot widen the default rule set
+select = ["E4", "E7", "E9", "F"]
 extend-select = ["B006", "RUF100"]
 ignore = ["F405"]
