@@ -71,6 +71,7 @@ tests/data/get_freshstack.py
 !*pz_evaluation.json
 !*pz_*_evaluation.json
 !mypy-baseline.json
+!.claude/settings.json
 *.png
 graph.py
 graph_baseline.py
