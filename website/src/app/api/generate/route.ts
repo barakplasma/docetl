@@ -33,12 +33,12 @@ export async function POST(req: Request) {
         // Use personal API key if provided, otherwise fall back to environment variable
         apiKey: personalApiKey || process.env.OPENAI_API_KEY!,
         baseURL: process.env.OPENAI_API_BASE || "https://api.openai.com/v1",
-        compatibility: "strict",
       });
 
       const openAiModelName = process.env.MODEL_NAME || "gpt-4o-mini";
       const openAiOptions: Parameters<typeof generateText>[0] = {
-        model: openai(openAiModelName),
+        model: openai.chat(openAiModelName),
+        temperature: 0,
         prompt,
       };
 
@@ -53,12 +53,14 @@ export async function POST(req: Request) {
       // Use Azure OpenAI
       const azure = createAzure({
         apiKey: process.env.AZURE_API_KEY!,
-        apiVersion: process.env.AZURE_API_VERSION,
+        apiVersion: process.env.AZURE_API_VERSION || "2024-10-01-preview",
+        useDeploymentBasedUrls: true,
         resourceName: process.env.AZURE_RESOURCE_NAME,
       });
 
       const azureOptions: Parameters<typeof generateText>[0] = {
-        model: azure(modelName),
+        model: azure.chat(modelName),
+        temperature: 0,
         prompt,
       };
 
@@ -73,8 +75,8 @@ export async function POST(req: Request) {
       // Log usage to Supabase if available
       if (supabase && result.usage) {
         const cost =
-          (result.usage.promptTokens * 0.15) / 1_000_000 +
-          (result.usage.completionTokens * 0.6) / 1_000_000;
+          ((result.usage.inputTokens ?? 0) * 0.15) / 1_000_000 +
+          ((result.usage.outputTokens ?? 0) * 0.6) / 1_000_000;
 
         try {
           const { error } = await supabase.from("frontend_ai_requests").insert({

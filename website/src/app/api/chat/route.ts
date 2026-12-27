@@ -1,8 +1,10 @@
 import { createAzure } from "@ai-sdk/azure";
 import { createOpenAI } from "@ai-sdk/openai";
-import { streamText } from "ai";
+import { streamText, type UIMessage } from "ai";
 import { createClient } from "@supabase/supabase-js";
+import { chatStreamResponse } from "@/lib/chatResponse";
 import { encode } from "gpt-tokenizer";
+import { getMessageText } from "@/lib/chatMessages";
 
 interface ChatMessage {
   role: "user" | "assistant" | "system";
@@ -93,7 +95,11 @@ export async function POST(req: Request) {
   let source: string | null = null;
 
   try {
-    ({ messages } = await req.json());
+    const body: { messages: UIMessage[] } = await req.json();
+    messages = body.messages.map((message) => ({
+      role: message.role,
+      content: getMessageText(message),
+    }));
     personalApiKey = req.headers.get("x-openai-key");
     useOpenAI = req.headers.get("x-use-openai") === "true";
     const namespace = req.headers.get("x-namespace");
@@ -107,13 +113,13 @@ export async function POST(req: Request) {
       const openai = createOpenAI({
         apiKey: personalApiKey || process.env.OPENAI_API_KEY!,
         baseURL: process.env.OPENAI_API_BASE || "https://api.openai.com/v1",
-        compatibility: "strict",
       });
 
       const openAiModelName = process.env.MODEL_NAME || "gpt-4o-mini";
       const openAiOptions: Parameters<typeof streamText>[0] = {
-        model: openai(openAiModelName),
-        system:
+        model: openai.chat(openAiModelName),
+        temperature: 0,
+        instructions:
           truncatedMessages.find((m: ChatMessage) => m.role === "system")
             ?.content || "You are a helpful assistant.",
         messages: truncatedMessages.filter((m: ChatMessage) => m.role !== "system"),
@@ -128,23 +134,25 @@ export async function POST(req: Request) {
       // Use Azure OpenAI
       const azure = createAzure({
         apiKey: process.env.AZURE_API_KEY!,
-        apiVersion: process.env.AZURE_API_VERSION,
+        apiVersion: process.env.AZURE_API_VERSION || "2024-10-01-preview",
+        useDeploymentBasedUrls: true,
         resourceName: process.env.AZURE_RESOURCE_NAME,
       });
 
       const azureModelName = process.env.AZURE_DEPLOYMENT_NAME || "gpt-4o-mini";
       const azureOptions: Parameters<typeof streamText>[0] = {
-        model: azure(azureModelName),
-        system:
+        model: azure.chat(azureModelName),
+        temperature: 0,
+        instructions:
           truncatedMessages.find((m: ChatMessage) => m.role === "system")
             ?.content || "You are a helpful assistant.",
         messages: truncatedMessages.filter((m: ChatMessage) => m.role !== "system"),
-        onFinish: async ({ usage }) => {
+        onEnd: async ({ usage }) => {
           if (!supabase) return;
 
           const cost =
-            (usage.promptTokens * 2.5) / 1_000_000 +
-            (usage.completionTokens * 10) / 1_000_000;
+            ((usage.inputTokens ?? 0) * 2.5) / 1_000_000 +
+            ((usage.outputTokens ?? 0) * 10) / 1_000_000;
 
           try {
             const { error } = await supabase
@@ -174,7 +182,7 @@ export async function POST(req: Request) {
       result = await streamText(azureOptions);
     }
 
-    return result.toDataStreamResponse();
+    return chatStreamResponse(result.stream);
   } catch (error) {
     console.error("Chat API error:", error);
 
