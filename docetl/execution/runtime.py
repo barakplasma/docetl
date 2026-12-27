@@ -53,7 +53,7 @@ def _complete_one(request: PhysicalLLMRequest) -> LogicalLLMResult:
 
     try:
         completion_kwargs = {**request.body, **request.runtime_parameters}
-        response = completion(**completion_kwargs)
+        response: Any = completion(**completion_kwargs)
         if hasattr(response, "model_dump"):
             response = response.model_dump()
         if not isinstance(response, dict):

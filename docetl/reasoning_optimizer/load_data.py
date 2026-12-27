@@ -1,5 +1,5 @@
 import json
-from typing import Any, Dict, List
+from typing import Any
 
 import tiktoken
 from dotenv import load_dotenv
@@ -9,8 +9,8 @@ from docetl.utils import load_config
 
 
 def extract_input_schema(
-    data: List[Dict[str, Any]], max_samples: int = 10
-) -> Dict[str, Dict[str, Any]]:
+    data: list[dict[str, Any]], max_samples: int = 10
+) -> dict[str, dict[str, Any]]:
     """
     Extract the input schema from JSON data by analyzing the structure.
 

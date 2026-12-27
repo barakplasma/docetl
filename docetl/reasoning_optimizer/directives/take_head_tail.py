@@ -1,6 +1,6 @@
+from typing import Any
 import json
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from litellm import completion
 from pydantic import BaseModel, Field
@@ -23,7 +23,7 @@ class TakeHeadTailDirective(Directive):
         default="When any LLM operation (Map, Filter, Reduce) only needs the beginning (and optionally end) of documents, such as classification tasks, filtering by document type, reducing document summaries, or when full document content causes accuracy issues due to too much context."
     )
 
-    instantiate_schema_type: Type[BaseModel] = Field(
+    instantiate_schema_type: type[BaseModel] = Field(
         default=TakeHeadTailInstantiateSchema
     )
 
@@ -73,7 +73,7 @@ class TakeHeadTailDirective(Directive):
         """
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="research_paper_classification",
@@ -182,7 +182,7 @@ class TakeHeadTailDirective(Directive):
     def __hash__(self):
         return hash("TakeHeadTailDirective")
 
-    def to_string_for_instantiate(self, original_op: Dict) -> str:
+    def to_string_for_instantiate(self, original_op: dict) -> str:
         op_type = original_op.get("type", "operation")
         op_type_caps = op_type.capitalize()
 
@@ -220,7 +220,7 @@ class TakeHeadTailDirective(Directive):
 
     def llm_instantiate(
         self,
-        original_op: Dict,
+        original_op: dict,
         agent_llm: str,
         message_history: list | None = None,
     ):
@@ -237,7 +237,7 @@ class TakeHeadTailDirective(Directive):
 
         last_error = None
         for _ in range(MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS):
-            resp = completion(
+            resp: Any = completion(
                 model=agent_llm,
                 messages=message_history,
                 response_format=TakeHeadTailInstantiateSchema,
@@ -261,10 +261,10 @@ class TakeHeadTailDirective(Directive):
 
     def apply(
         self,
-        ops_list: List[Dict],
+        ops_list: list[dict],
         target_op: str,
         rewrite: TakeHeadTailInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         new_ops_list = deepcopy(ops_list)
 
         pos_to_replace = [
@@ -304,8 +304,8 @@ class TakeHeadTailDirective(Directive):
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
         **kwargs,

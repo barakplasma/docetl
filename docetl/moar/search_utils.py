@@ -8,7 +8,6 @@ but not core to the MCTS structure itself.
 import json
 import math
 import os
-from typing import List
 
 from pydantic import BaseModel
 
@@ -28,7 +27,7 @@ MAX_CONTEXT_TOKENS = 270_000
 
 class ExpandResponseFormat(BaseModel):
     directive: str
-    operators: List[str]
+    operators: list[str]
 
 
 def count_tokens(messages):

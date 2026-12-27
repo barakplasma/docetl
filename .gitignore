@@ -10,7 +10,6 @@ paper_workloads/contracts/sample_contract_txt*
 paper_workloads/*
 preprint_workloads/*
 workloads/*
-*mypy_cache*
 *.DS_Store
 *pytest_cache*
 *ruff_cache*
@@ -70,7 +69,6 @@ tests/data/get_freshstack.py
 !*lotus_evaluation.json
 !*pz_evaluation.json
 !*pz_*_evaluation.json
-!mypy-baseline.json
 !.claude/settings.json
 *.png
 graph.py

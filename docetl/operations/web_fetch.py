@@ -9,6 +9,7 @@ from docetl.operations.base import BaseOperation
 from docetl.operations.utils.playwright import stealth_browser_async
 from docetl.operations.utils.validation import lookup_field
 
+
 def _make_urls_absolute(html: str, base_url: str) -> str:
     """Rewrite all relative URLs in html to absolute using base_url."""
     from urllib.parse import urljoin
@@ -29,9 +30,13 @@ def _make_urls_absolute(html: str, base_url: str) -> str:
         ("audio", "src"),
     ]
     for tag, attr in attrs:
-        for el in soup.find_all(tag, **{attr: True}):
+        for el in soup.find_all(tag, attrs={attr: True}):
             val = el[attr]
-            if val and not val.startswith(("data:", "javascript:", "#", "mailto:")):
+            if (
+                isinstance(val, str)
+                and val
+                and not val.startswith(("data:", "javascript:", "#", "mailto:"))
+            ):
                 el[attr] = urljoin(base_url, val)
     return str(soup)
 
@@ -156,7 +161,9 @@ def _fetch_with_playwright(url: str, timeout: int) -> tuple[str, bool, str]:
         # Fall back to requests for the actual binary/non-HTML resource
         response = requests.get(download_url or url, timeout=timeout)
         response.raise_for_status()
-        raw_content_type = response.headers.get("Content-Type", "").split(";")[0].strip()
+        raw_content_type = (
+            response.headers.get("Content-Type", "").split(";")[0].strip()
+        )
         is_html = "html" in raw_content_type.lower()
         if is_html:
             return response.text, True, raw_content_type
@@ -239,25 +246,39 @@ class WebFetchOperation(BaseOperation):
                     # playwright won't get the bytes (renders empty HTML), so use requests directly.
                     try:
                         head = requests.head(url, timeout=timeout, allow_redirects=True)
-                        head_ct = head.headers.get("Content-Type", "").split(";")[0].strip()
+                        head_ct = (
+                            head.headers.get("Content-Type", "").split(";")[0].strip()
+                        )
                     except Exception:
                         head_ct = ""
                     if head_ct in _MARKITDOWN_TYPES:
                         response = requests.get(url, timeout=timeout)
                         response.raise_for_status()
-                        raw_content_type = response.headers.get("Content-Type", "").split(";")[0].strip()
+                        raw_content_type = (
+                            response.headers.get("Content-Type", "")
+                            .split(";")[0]
+                            .strip()
+                        )
                         is_html = False
                         is_convertible = raw_content_type in _MARKITDOWN_TYPES
                         raw_bytes = response.content
                         content = response.content.decode("latin-1")
                     else:
-                        content, is_html, raw_content_type = _fetch_with_playwright(url, timeout)
+                        content, is_html, raw_content_type = _fetch_with_playwright(
+                            url, timeout
+                        )
                         is_convertible = raw_content_type in _MARKITDOWN_TYPES
-                        raw_bytes = content.encode("latin-1") if (is_convertible and content is not None) else None
+                        raw_bytes = (
+                            content.encode("latin-1")
+                            if (is_convertible and content is not None)
+                            else None
+                        )
                 else:
                     response = requests.get(url, timeout=timeout)
                     response.raise_for_status()
-                    raw_content_type = response.headers.get("Content-Type", "").split(";")[0].strip()
+                    raw_content_type = (
+                        response.headers.get("Content-Type", "").split(";")[0].strip()
+                    )
                     is_html = "html" in raw_content_type
                     is_convertible = raw_content_type in _MARKITDOWN_TYPES
                     if is_html:
@@ -301,9 +322,15 @@ class WebFetchOperation(BaseOperation):
                 raw = results[doc_idx]
                 if isinstance(raw, dict):
                     if static_url is not None:
-                        original_urls = static_url if isinstance(static_url, list) else [static_url]
+                        original_urls = (
+                            static_url if isinstance(static_url, list) else [static_url]
+                        )
                     else:
-                        original_urls = lookup_field(doc, url_field) if url_field is not None else []
+                        original_urls = (
+                            lookup_field(doc, url_field)
+                            if url_field is not None
+                            else []
+                        )
                         if not isinstance(original_urls, list):
                             original_urls = [original_urls]
                     new_doc[output_field] = [

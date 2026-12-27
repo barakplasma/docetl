@@ -3,7 +3,7 @@ Auto-detection of available LLM models based on environment API keys.
 """
 
 import os
-from typing import List, Optional
+from typing import Optional
 
 
 PROVIDER_MODELS = {
@@ -48,7 +48,7 @@ AGENT_MODEL_PREFERENCE = [
 ]
 
 
-def detect_available_models() -> List[str]:
+def detect_available_models() -> list[str]:
     """
     Return models for all providers whose API key is set in the environment.
 
@@ -75,7 +75,7 @@ def detect_available_models() -> List[str]:
     return models
 
 
-def default_agent_model(models: Optional[List[str]] = None) -> str:
+def default_agent_model(models: Optional[list[str]] = None) -> str:
     """
     Pick the best available model for the MOAR rewrite agent.
 

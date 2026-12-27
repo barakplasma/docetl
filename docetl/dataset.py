@@ -1,6 +1,7 @@
 import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Any, Callable, Literal
+from typing import Any, Literal
+from collections.abc import Callable
 
 import pandas as pd
 from pydantic import BaseModel, ConfigDict
@@ -69,7 +70,7 @@ def _read_file_as_text(path: str) -> str | None:
 
 
 def create_parsing_tool_map(
-    parsing_tools: list[ParsingTool] | None,
+    parsing_tools: list[ParsingTool] | list[dict[str, Any]] | None,
 ) -> dict[str, ParsingTool]:
     """
     Create a mapping of parsing tool names to their corresponding ParsingTool objects.
@@ -83,10 +84,11 @@ def create_parsing_tool_map(
     if not parsing_tools:
         return {}
 
-    if not isinstance(parsing_tools[0], ParsingTool):
-        parsing_tools = [ParsingTool(**tool) for tool in parsing_tools]
-
-    return {tool.name: tool for tool in parsing_tools}
+    tools = [
+        tool if isinstance(tool, ParsingTool) else ParsingTool(**tool)
+        for tool in parsing_tools
+    ]
+    return {tool.name: tool for tool in tools}
 
 
 class DataLoader:
@@ -97,7 +99,7 @@ class DataLoader:
         type (str): The type of the dataset ('file' or 'memory').
         source (str): The source of the dataset (currently only 'local' is supported).
         path_or_data (str | list[dict]): The file path or in-memory data.
-        parsing (list[dict[str, str]]): A list of parsing tools to apply to the data.
+        parsing (list[dict[str, Any]]): A list of parsing tools to apply to the data.
         user_defined_parsing_tool_map (dict[str, ParsingTool]): A map of user-defined parsing tools.
     """
 
@@ -109,7 +111,7 @@ class DataLoader:
             type (str): The type of the dataset. Must be either 'file' or 'memory'.
             path (str): The path to the dataset file or the in-memory data, depending on the type.
             source (str): The source of the dataset. Currently, only 'local' is supported. Defaults to 'local'.
-            parsing (list[dict[str, str]] | None): A list of parsing tools to apply to the data. Each parsing tool
+            parsing (list[dict[str, Any]] | None): A list of parsing tools to apply to the data. Each parsing tool
                                                       is represented by a dictionary with 'input_key', 'function', and
                                                       'output_key' keys. Defaults to None.
 
@@ -135,15 +137,15 @@ class DataLoader:
         type: Literal["file", "memory"]
         path: str | list[dict] | pd.DataFrame
         source: str = "local"
-        parsing: list[dict[str, str]] | None = None
+        parsing: list[dict[str, Any]] | None = None
 
     def __init__(
         self,
         runner,
         type: str,
-        path_or_data: str | list[dict],
+        path_or_data: str | list[dict] | pd.DataFrame,
         source: str = "local",
-        parsing: list[dict[str, str]] = None,
+        parsing: list[dict[str, Any]] | None = None,
         user_defined_parsing_tool_map: dict[str, ParsingTool] | None = None,
     ):
         """
@@ -153,13 +155,13 @@ class DataLoader:
             type (str): The type of the dataset ('file' or 'memory').
             source (str): The source of the dataset (currently only 'local' is supported).
             path_or_data (str | list[dict]): The file path or in-memory data.
-            parsing (list[dict[str, str]] | None): A list of parsing tools to apply to the data.
+            parsing (list[dict[str, Any]] | None): A list of parsing tools to apply to the data.
             user_defined_parsing_tool_map (dict[str, ParsingTool], optional): A map of user-defined parsing tools.
         """
         self.runner = runner
         self.type = self._validate_type(type)
         self.source = self._validate_source(source)
-        self.path_or_data = self._validate_path_or_data(path_or_data)
+        self.path_or_data: Any = self._validate_path_or_data(path_or_data)
         self.parsing = self._validate_parsing(parsing)
         self.user_defined_parsing_tool_map = (
             dict(user_defined_parsing_tool_map)
@@ -202,8 +204,8 @@ class DataLoader:
         return source
 
     def _validate_path_or_data(
-        self, path_or_data: str | list[dict]
-    ) -> str | list[dict]:
+        self, path_or_data: str | list[dict] | pd.DataFrame
+    ) -> str | list[dict] | pd.DataFrame:
         """
         Validate the path or data of the dataset.
 
@@ -235,16 +237,16 @@ class DataLoader:
         return path_or_data
 
     def _validate_parsing(
-        self, parsing_tools: list[dict[str, str]] | None
-    ) -> list[dict[str, str]]:
+        self, parsing_tools: list[dict[str, Any]] | None
+    ) -> list[dict[str, Any]]:
         """
         Validate the parsing tools.
 
         Args:
-            parsing_tools (list[dict[str, str]] | None): The parsing tools to validate.
+            parsing_tools (list[dict[str, Any]] | None): The parsing tools to validate.
 
         Returns:
-            list[dict[str, str]]: The validated parsing tools.
+            list[dict[str, Any]]: The validated parsing tools.
 
         Raises:
             ValueError: If any parsing tool is invalid.

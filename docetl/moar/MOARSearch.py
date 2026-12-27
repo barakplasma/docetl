@@ -4,7 +4,8 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from copy import deepcopy
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Optional
+from collections.abc import Callable
 
 import litellm
 
@@ -42,7 +43,7 @@ class MOARSearch:
         available_actions: set[Directive],
         sample_input,
         dataset_name: str,
-        available_models: List[str],
+        available_models: list[str],
         evaluate_func: Callable,
         exploration_constant: float = 1.414,
         max_iterations: int = 20,
@@ -462,7 +463,7 @@ class MOARSearch:
         )
         return success
 
-    def _simulate_children(self, children: List[Node], goal_type: str) -> bool:
+    def _simulate_children(self, children: list[Node], goal_type: str) -> bool:
         """
         Simulate a list of children and handle multi-instance vs single instance logic.
 
@@ -704,7 +705,7 @@ class MOARSearch:
             )
         return options
 
-    def expand(self, node: Node, optimize_goal: str) -> List[Node]:
+    def expand(self, node: Node, optimize_goal: str) -> list[Node]:
         """
         Expand a node with a specific optimization goal.
 
@@ -755,7 +756,7 @@ class MOARSearch:
 
         while retry_count < max_retries:
 
-            response = litellm.completion(
+            response: Any = litellm.completion(
                 model=self.model,
                 messages=messages,
                 response_format=ExpandResponseFormat,
@@ -833,7 +834,7 @@ class MOARSearch:
             break
 
         # If we've exhausted directive selection retries
-        if retry_count >= max_retries:
+        if retry_count >= max_retries or directive is None:
             raise RuntimeError(
                 f"Failed to find unused directive after {max_retries} retries"
             )
@@ -1038,7 +1039,7 @@ class MOARSearch:
             current.update_visit()
             current = current.parent
 
-    def backpropagate(self, affected_nodes: Dict[Node, int], visit_node):
+    def backpropagate(self, affected_nodes: dict[Node, int], visit_node):
         """
         Backpropagate only the simulation value changes up the tree.
         Visit counts are updated separately in increment_visits_up_tree.
@@ -1065,7 +1066,7 @@ class MOARSearch:
 
         return True
 
-    def get_frontier_summary(self) -> List[Dict[str, Any]]:
+    def get_frontier_summary(self) -> list[dict[str, Any]]:
         """Get summary of all plans in the Pareto frontier."""
         return self.pareto_frontier.get_all_plans_summary()
 

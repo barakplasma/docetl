@@ -1,6 +1,6 @@
+from typing import Any
 import json
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from litellm import completion
 from pydantic import BaseModel, Field
@@ -26,7 +26,7 @@ class DocumentChunkingTopKDirective(Directive):
         default="Use when only certain portions of documents are relevant to the task and at least half of the document content is irrelevant. Perfect for complex filters (e.g., 'does this review mention competitor products more favorably?') or targeted extraction from documents with localized relevant sections. Works with both Map (extraction) and Filter (boolean decision) operations. The retrieval step (embedding or FTS) finds the relevant chunks, avoiding processing irrelevant content. For filters, the final code_filter converts the reduce output to True/False."
     )
 
-    instantiate_schema_type: Type[BaseModel] = Field(
+    instantiate_schema_type: type[BaseModel] = Field(
         default=DocumentChunkingTopKInstantiateSchema
     )
 
@@ -130,7 +130,7 @@ class DocumentChunkingTopKDirective(Directive):
         """,
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="clinical_trial_adverse_events_extraction",
@@ -354,7 +354,7 @@ class DocumentChunkingTopKDirective(Directive):
     def __hash__(self):
         return hash("DocumentChunkingTopKDirective")
 
-    def to_string_for_instantiate(self, original_op: Dict) -> str:
+    def to_string_for_instantiate(self, original_op: dict) -> str:
         """
         Generate a prompt for an agent to instantiate this directive.
 
@@ -405,7 +405,7 @@ class DocumentChunkingTopKDirective(Directive):
         self,
         operators,
         input_file_path,
-        original_op: Dict,
+        original_op: dict,
         agent_llm: str,
         message_history: list | None = None,
     ):
@@ -434,7 +434,7 @@ class DocumentChunkingTopKDirective(Directive):
 
         last_error = None
         for _ in range(MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS):
-            resp = completion(
+            resp: Any = completion(
                 model=agent_llm,
                 messages=message_history,
                 response_format=DocumentChunkingTopKInstantiateSchema,
@@ -459,11 +459,11 @@ class DocumentChunkingTopKDirective(Directive):
 
     def apply(
         self,
-        global_default_model: str,
-        ops_list: List[Dict],
+        global_default_model: str | None,
+        ops_list: list[dict],
         target_op: str,
         rewrite: DocumentChunkingTopKInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         Apply the directive to the pipeline config by replacing the target operation
         with a split -> topk -> reduce sequence.
@@ -584,11 +584,11 @@ class DocumentChunkingTopKDirective(Directive):
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
-        global_default_model: str = None,
+        global_default_model: str | None = None,
         **kwargs,
     ) -> tuple:
         """

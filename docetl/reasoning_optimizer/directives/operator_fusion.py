@@ -1,6 +1,6 @@
+from typing import Any
 import json
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from litellm import completion
 from pydantic import BaseModel, Field
@@ -24,7 +24,7 @@ class OperatorFusionDirective(Directive):
         default="When you have two sequential LLM operations processing the same documents keys and want to optimize cost by combining them into one operation that performs both tasks. The target operators should be two consecutive operations.  Make sure you specify two operators when choosing this directive."
     )
 
-    instantiate_schema_type: Type[BaseModel] = Field(
+    instantiate_schema_type: type[BaseModel] = Field(
         default=OperatorFusionInstantiateSchema
     )
 
@@ -44,7 +44,7 @@ class OperatorFusionDirective(Directive):
         """
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="sentiment_analysis_fusion",
@@ -127,7 +127,7 @@ class OperatorFusionDirective(Directive):
     def __hash__(self):
         return hash("OperatorFusionDirective")
 
-    def to_string_for_instantiate(self, original_ops: List[Dict]) -> str:
+    def to_string_for_instantiate(self, original_ops: list[dict]) -> str:
         """
         Generate a prompt that asks the agent to output the instantiate schema.
         """
@@ -155,7 +155,7 @@ class OperatorFusionDirective(Directive):
 
     def llm_instantiate(
         self,
-        original_ops: List[Dict],
+        original_ops: list[dict],
         agent_llm: str,
         message_history: list | None = None,
     ) -> tuple:
@@ -175,7 +175,7 @@ class OperatorFusionDirective(Directive):
 
         last_error = None
         for _ in range(MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS):
-            resp = completion(
+            resp: Any = completion(
                 model=agent_llm,
                 messages=message_history,
                 response_format=OperatorFusionInstantiateSchema,
@@ -199,11 +199,11 @@ class OperatorFusionDirective(Directive):
 
     def apply(
         self,
-        global_default_model: str,
-        ops_list: List[Dict],
-        target_ops: List[str],
+        global_default_model: str | None,
+        ops_list: list[dict],
+        target_ops: list[str],
         rewrite: OperatorFusionInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         Apply the fusion directive by combining two operations and optionally adding code_filter.
         """
@@ -298,11 +298,11 @@ def transform(input_doc):
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
-        global_default_model: str = None,
+        global_default_model: str | None = None,
         **kwargs,
     ):
         """

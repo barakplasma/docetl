@@ -77,7 +77,7 @@ class ThreadSafeConsole(Console):
         kwargs["file"] = self.buffer
         super().__init__(*args, **kwargs)
         self.input_event = threading.Event()
-        self.input_value = None
+        self.input_value = ""
         self.optimizer_statuses = []
         self.optimizer_rationale = None
 

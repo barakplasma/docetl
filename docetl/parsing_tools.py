@@ -1,4 +1,4 @@
-import importlib
+import importlib.metadata
 import io
 import os
 from functools import wraps
@@ -492,7 +492,7 @@ def gptpdf_to_string(
     base_url: str,
     verbose: bool = False,
     custom_prompt: dict[str, str] | None = None,
-) -> str:
+) -> list[str]:
     """
     Parse PDF using GPT to convert the content of a PDF to a markdown format and write it to an output file.
 

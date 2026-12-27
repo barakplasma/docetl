@@ -1,6 +1,6 @@
 import json
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 from litellm import completion
 from pydantic import BaseModel, Field
@@ -23,8 +23,8 @@ class TestResult(BaseModel):
 class DirectiveTestCase(BaseModel):
     name: str
     description: str
-    input_config: Dict[str, Any] | List[Dict[str, Any]]
-    target_ops: List[str]
+    input_config: dict[str, Any] | list[dict[str, Any]]
+    target_ops: list[str]
     expected_behavior: str
     should_pass: bool = True
 
@@ -38,12 +38,12 @@ class Directive(BaseModel, ABC):
         ..., description="An english description of the directive"
     )
     when_to_use: str = Field(..., description="When to use the directive")
-    instantiate_schema_type: BaseModel = Field(
+    instantiate_schema_type: type[BaseModel] = Field(
         ...,
         description="The schema the agent must conform to when instantiating the directive",
     )
     example: str = Field(..., description="An example of the directive being used")
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=list, description="Test cases for this directive"
     )
 
@@ -73,7 +73,7 @@ class Directive(BaseModel, ABC):
     def instantiate(self, *args, **kwargs):
         pass
 
-    def run_tests(self, agent_llm: str = "gpt-6-luna") -> List[TestResult]:
+    def run_tests(self, agent_llm: str = "gpt-6-luna") -> list[TestResult]:
         """Run all test cases for this directive using LLM judge"""
         import json
         import os
@@ -180,7 +180,7 @@ class Directive(BaseModel, ABC):
 
     def _llm_judge_test(
         self, test_case: DirectiveTestCase, actual_output: Any, agent_llm: str
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Use LLM as judge to evaluate test results"""
 
         user_message = f"""
@@ -218,7 +218,7 @@ class Directive(BaseModel, ABC):
             passed: bool
             reason: str
 
-        response = completion(
+        response: Any = completion(
             model=agent_llm,
             messages=messages,
             response_format=JudgeResponse,

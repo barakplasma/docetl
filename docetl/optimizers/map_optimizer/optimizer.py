@@ -1,4 +1,4 @@
-import concurrent
+import concurrent.futures
 import copy
 import random
 import time
@@ -355,7 +355,9 @@ class MapOptimizer:
             pairwise_rankings = self.evaluator._pairwise_compare_plans(
                 filtered_results, validator_prompt, op_config, evaluation_samples
             )
-            best_plan_name = max(pairwise_rankings, key=pairwise_rankings.get)
+            best_plan_name = max(
+                pairwise_rankings, key=lambda name: pairwise_rankings[name]
+            )
         else:
             pairwise_rankings = {k: 0 for k in results.keys()}
             best_plan_name = next(iter(filtered_results))

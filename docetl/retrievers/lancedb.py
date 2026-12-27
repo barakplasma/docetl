@@ -20,7 +20,7 @@ class LanceDBRetriever(Retriever):
     def _connect(self) -> Any:
         # Lazy import to avoid hard dependency during linting/tests without install
         try:
-            import lancedb  # type: ignore
+            import lancedb
         except Exception as e:
             raise ImportError(
                 "lancedb is required for LanceDBRetriever. Please add it to dependencies."
@@ -251,7 +251,7 @@ class LanceDBRetriever(Retriever):
     def _reranker(self) -> Any:
         # Lazy import and instantiate RRFReranker when needed
         try:
-            from lancedb.rerankers import RRFReranker  # type: ignore
+            from lancedb.rerankers import RRFReranker
 
             rr = RRFReranker()
             return rr

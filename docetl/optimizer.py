@@ -197,7 +197,7 @@ class Optimizer:
 
         node_of_interest = self.runner.op_container_map[f"{step_name}/{op_name}"]
 
-        input_data = []
+        input_data: list[Any] = []
         for child in node_of_interest.children:
             input_data.append(
                 child.next(
@@ -240,6 +240,7 @@ class Optimizer:
 
             if should_optimize_output == "":
                 return "", [], [], 0.0
+            input_data, output_data = input_data[0], []
         else:
             return "", [], [], 0.0
 
@@ -269,6 +270,8 @@ class Optimizer:
         else:
             self._insert_empty_resolve_operations()
 
+        if self.runner.last_op_container is None:
+            raise ValueError("No operations in pipeline. Cannot optimize.")
         self.runner.last_op_container.optimize()
         flush_cache(self.console)
         self.console.rule("[bold cyan]Optimized Query Plan[/bold cyan]")
@@ -286,7 +289,7 @@ class Optimizer:
         run_operation: Callable[
             [dict[str, Any], list[dict[str, Any]]], list[dict[str, Any]]
         ],
-    ) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]], str, str]:
+    ) -> tuple[dict[str, Any], list[tuple[str, dict, list[dict]]], str, str]:
         new_left_name = left_name
         new_right_name = right_name
         new_steps = []

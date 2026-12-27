@@ -191,13 +191,13 @@ class CodeMapOperation(_RowWiseCodeTraits, BaseOperation):
     class schema(BaseOperation.schema):
         type: str = "code_map"
         code: Any
-        concurrent_thread_count: int = os.cpu_count()
+        concurrent_thread_count: int = os.cpu_count() or 1
         drop_keys: list[str] | None = None
         limit: int | None = Field(None, gt=0)
 
         validate_code = field_validator("code")(_validate_code)
 
-    def syntax_check(self) -> None:
+    def syntax_check(self, context: dict[str, Any] | None = None) -> None:
         config = self.schema(**self.config)
         try:
             resolve_transform(config.code)
@@ -250,12 +250,12 @@ class CodeReduceOperation(BaseOperation):
     class schema(BaseOperation.schema):
         type: str = "code_reduce"
         code: Any
-        concurrent_thread_count: int = os.cpu_count()
+        concurrent_thread_count: int = os.cpu_count() or 1
         limit: int | None = Field(None, gt=0)
 
         validate_code = field_validator("code")(_validate_code)
 
-    def syntax_check(self) -> None:
+    def syntax_check(self, context: dict[str, Any] | None = None) -> None:
         config = self.schema(**self.config)
         try:
             resolve_transform(config.code)
@@ -333,12 +333,12 @@ class CodeFilterOperation(_RowWiseCodeTraits, BaseOperation):
     class schema(BaseOperation.schema):
         type: str = "code_filter"
         code: Any
-        concurrent_thread_count: int = os.cpu_count()
+        concurrent_thread_count: int = os.cpu_count() or 1
         limit: int | None = Field(None, gt=0)
 
         validate_code = field_validator("code")(_validate_code)
 
-    def syntax_check(self) -> None:
+    def syntax_check(self, context: dict[str, Any] | None = None) -> None:
         config = self.schema(**self.config)
         try:
             resolve_transform(config.code)

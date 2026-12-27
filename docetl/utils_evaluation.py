@@ -6,14 +6,15 @@ import importlib.util
 import inspect
 import json
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Optional
+from collections.abc import Callable
 
 from docetl.console import DOCETL_CONSOLE
 
 
 def register_eval(
-    func: Callable[[str, str], Dict[str, Any]]
-) -> Callable[[str, str], Dict[str, Any]]:
+    func: Callable[[str, str], dict[str, Any]]
+) -> Callable[[str, str], dict[str, Any]]:
     """
     Decorator to mark a function as a DocETL evaluation function.
 
@@ -26,13 +27,13 @@ def register_eval(
             # ... evaluation logic ...
             return {"score": 0.95}
     """
-    func._docetl_eval = True
+    setattr(func, "_docetl_eval", True)
     return func
 
 
 def load_custom_evaluate_func(
     evaluation_file_path: str, dataset_file_path: str
-) -> Callable[[str], Dict[str, Any]]:
+) -> Callable[[str], dict[str, Any]]:
     """
     Load a custom evaluation function from a Python file and wrap it to pass dataset_file_path.
 
@@ -84,13 +85,13 @@ def load_custom_evaluate_func(
     # Wrap the function to pass dataset_file_path
     original_func = eval_functions[0][1]
 
-    def wrapped_func(results_file_path: str) -> Dict[str, Any]:
+    def wrapped_func(results_file_path: str) -> dict[str, Any]:
         return original_func(dataset_file_path, results_file_path)
 
     return wrapped_func
 
 
-def _extract_node_data(item: Any) -> tuple[Optional[str], Dict[str, Any]]:
+def _extract_node_data(item: Any) -> tuple[Optional[str], dict[str, Any]]:
     """Extract node data from either a node object or a dict/file path."""
     if hasattr(item, "result_path"):
         jf = item.result_path
@@ -123,7 +124,7 @@ def _get_display_path(jf: str, output_path: Path) -> str:
         return jp.name
 
 
-def _add_frontier_info(result: Dict[str, Any], item: Any) -> Dict[str, Any]:
+def _add_frontier_info(result: dict[str, Any], item: Any) -> dict[str, Any]:
     """Add frontier information if available."""
     if hasattr(item, "result_path"):
         result.update(
@@ -136,8 +137,8 @@ def _add_frontier_info(result: Dict[str, Any], item: Any) -> Dict[str, Any]:
 
 
 def identify_pareto_frontier(
-    eval_results: List[Dict[str, Any]], metric_key: str
-) -> List[Dict[str, Any]]:
+    eval_results: list[dict[str, Any]], metric_key: str
+) -> list[dict[str, Any]]:
     """
     Identify the Pareto frontier for evaluation results based on accuracy vs cost.
 
@@ -210,7 +211,7 @@ def identify_pareto_frontier(
 
 
 def print_pareto_frontier_summary(
-    eval_results: List[Dict[str, Any]],
+    eval_results: list[dict[str, Any]],
     metric_key: str,
     dataset_name: Optional[str] = None,
 ) -> None:
@@ -267,7 +268,7 @@ def print_pareto_frontier_summary(
 
 
 def save_pareto_frontier_results(
-    eval_results: List[Dict[str, Any]],
+    eval_results: list[dict[str, Any]],
     output_path: Path,
     metric_key: str,
     dataset_name: Optional[str] = None,
@@ -348,12 +349,12 @@ def save_pareto_frontier_results(
 
 
 def run_evaluation(
-    nodes_or_files: List[Any],
-    evaluate_func: Callable[[str], Dict[str, Any]],
+    nodes_or_files: list[Any],
+    evaluate_func: Callable[[str], dict[str, Any]],
     metric_key: str,
     output_path: Path,
     dataset_name: Optional[str] = None,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """
     Run evaluation on a set of nodes or files using a custom evaluation function.
 

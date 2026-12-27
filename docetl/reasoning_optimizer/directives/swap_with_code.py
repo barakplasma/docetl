@@ -1,6 +1,5 @@
 import json
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from pydantic import BaseModel, Field
 
@@ -20,7 +19,7 @@ class SwapWithCodeDirective(Directive):
         default="When a reduce operation performs logic that can be implemented more efficiently or deterministically with code rather than an LLM. Examples include: counting distinct values, finding most common elements, basic aggregations, set operations, or mathematical computations. Particularly useful when the reduction logic is straightforward but the output needs to be formatted in a specific way for downstream operations."
     )
 
-    instantiate_schema_type: Type[BaseModel] = Field(
+    instantiate_schema_type: type[BaseModel] = Field(
         default=SwapWithCodeInstantiateSchema
     )
 
@@ -51,7 +50,7 @@ class SwapWithCodeDirective(Directive):
         """
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="basic_reduce_to_code_reduce",
@@ -91,7 +90,7 @@ class SwapWithCodeDirective(Directive):
         return hash("SwapWithCodeDirective")
 
     def to_string_for_instantiate(
-        self, target_ops_configs: List[Dict], pipeline_code: Dict = None
+        self, target_ops_configs: list[dict], pipeline_code: dict | None = None
     ) -> str:
         """
         Generate a prompt that asks the agent to analyze sample data and create a code reduce + optional map replacement.
@@ -156,11 +155,11 @@ The target reduce operation '{op['name']}' fits into this broader pipeline. Cons
 
     def llm_instantiate(
         self,
-        target_ops_configs: List[Dict],
+        target_ops_configs: list[dict],
         input_file_path: str,
         agent_llm: str,
         message_history: list | None = None,
-        pipeline_code: Dict = None,
+        pipeline_code: dict | None = None,
     ):
         """
         Use agentic approach to analyze sample data and generate code reduce + optional map replacement.
@@ -226,11 +225,11 @@ The target reduce operation '{op['name']}' fits into this broader pipeline. Cons
 
     def apply(
         self,
-        global_default_model: str,
-        ops_list: List[Dict],
-        target_ops: List[str],
+        global_default_model: str | None,
+        ops_list: list[dict],
+        target_ops: list[str],
         rewrite: SwapWithCodeInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         Apply the directive by replacing the reduce operation with code reduce + optional map.
         """
@@ -245,7 +244,7 @@ The target reduce operation '{op['name']}' fits into this broader pipeline. Cons
                 target_op = op
                 break
 
-        if target_pos is None:
+        if target_pos is None or target_op is None:
             raise ValueError(f"Target operation {target_ops[0]} not found")
 
         # Get model from original reduce operation or use global default
@@ -290,11 +289,11 @@ The target reduce operation '{op['name']}' fits into this broader pipeline. Cons
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
-        global_default_model: str = None,
+        global_default_model: str | None = None,
         **kwargs,
     ):
         """
@@ -339,5 +338,6 @@ The target reduce operation '{op['name']}' fits into this broader pipeline. Cons
         # Step 2: Apply transformation using the generated configuration
         return (
             self.apply(global_default_model, operators, target_ops, rewrite),
-            message_history, call_cost
+            message_history,
+            call_cost,
         )

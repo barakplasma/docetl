@@ -1,7 +1,7 @@
+from typing import Any
 import json
 import re
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from litellm import completion
 from pydantic import BaseModel, Field
@@ -24,7 +24,7 @@ class ReduceChainingDirective(Directive):
     when_to_use: str = Field(
         default="When a reduce operation iterates through long documents to extract specific information (e.g., locations, entities, themes) that could be pre-extracted per document to make the reduce step more efficient and focused. The target operator must be a reduce operator. You should specify a reduce operator as the target operator when choosing this directive."
     )
-    instantiate_schema_type: Type[BaseModel] = ReduceChainingInstantiateSchema
+    instantiate_schema_type: type[BaseModel] = ReduceChainingInstantiateSchema
 
     example: str = Field(
         default=(
@@ -52,7 +52,7 @@ class ReduceChainingDirective(Directive):
         ),
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="extract_distinct_entities",
@@ -91,7 +91,7 @@ class ReduceChainingDirective(Directive):
     def __hash__(self):
         return hash("ReduceChainingDirective")
 
-    def to_string_for_instantiate(self, original_op: Dict) -> str:
+    def to_string_for_instantiate(self, original_op: dict) -> str:
         """
         Generate a prompt for an agent to instantiate this directive.
 
@@ -123,7 +123,7 @@ class ReduceChainingDirective(Directive):
 
     def llm_instantiate(
         self,
-        original_op: Dict,
+        original_op: dict,
         expected_document_key: str,
         agent_llm: str,
         message_history: list | None = None,
@@ -159,7 +159,7 @@ class ReduceChainingDirective(Directive):
         last_error = None
         for _ in range(MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS):
 
-            resp = completion(
+            resp: Any = completion(
                 model=agent_llm,
                 messages=message_history,
                 response_format=ReduceChainingInstantiateSchema,
@@ -190,10 +190,10 @@ class ReduceChainingDirective(Directive):
     def apply(
         self,
         global_default_model,
-        ops_list: List[Dict],
+        ops_list: list[dict],
         target_op: str,
         rewrite: ReduceChainingInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         Apply the directive to the pipeline config.
         """
@@ -209,7 +209,7 @@ class ReduceChainingDirective(Directive):
                 orig_op = op
                 break
 
-        if pos_to_modify is None:
+        if pos_to_modify is None or orig_op is None:
             raise ValueError(
                 f"Target operation '{target_op}' not found in operations list"
             )
@@ -240,12 +240,12 @@ class ReduceChainingDirective(Directive):
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
         optimize_goal="acc",
-        global_default_model: str = None,
+        global_default_model: str | None = None,
         **kwargs,
     ):
         """

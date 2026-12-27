@@ -319,10 +319,6 @@ class ConfigGenerator:
             base_prompt,
             system_prompt,
             parameters,
-            op_config,
-            is_metadata=True,
-            config=self.config,
-            max_threads=self.max_threads,
             console=self.console,
         )
         result["output_schema"] = {"metadata": "str"}

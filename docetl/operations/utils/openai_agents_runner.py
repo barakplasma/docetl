@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Coroutine
+from types import GenericAlias
 import asyncio
 import json
 import threading
@@ -315,7 +317,7 @@ def _build_function_tool(tool: Tool, agent: Agent, counter: dict[str, int]) -> A
 def _create_output_model(
     output_schema: dict[str, Any], has_scratchpad: bool
 ) -> type[BaseModel]:
-    fields: dict[str, tuple[Any, Any]] = {}
+    fields: dict[str, Any] = {}
     for field_name, field_type in output_schema.items():
         fields[field_name] = (_schema_type_to_python_type(field_type), ...)
     if has_scratchpad:
@@ -337,7 +339,7 @@ def _schema_type_to_python_type(value: Any) -> Any:
         return bool
     if normalized.startswith("list[") and normalized.endswith("]"):
         inner = normalized[5:-1]
-        return list[_schema_type_to_python_type(inner)]
+        return GenericAlias(list, (_schema_type_to_python_type(inner),))
     if normalized in {"dict", "object", "json"}:
         return dict[str, Any]
     return Any
@@ -546,12 +548,12 @@ def _json_safe(value: Any) -> Any:
         return json.loads(json.dumps(value, default=str))
 
 
-def _run_async_safely(coro: Awaitable[_T]) -> _T:
+def _run_async_safely(coro: Coroutine[Any, Any, _T]) -> _T:
     try:
         asyncio.get_running_loop()
     except RuntimeError:
         return asyncio.run(coro)
-    result: list[_T | BaseException] = []
+    result: list[Any] = []
 
     def run_in_thread() -> None:
         try:

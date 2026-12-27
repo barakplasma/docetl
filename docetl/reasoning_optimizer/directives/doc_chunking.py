@@ -1,6 +1,6 @@
+from typing import Any
 import json
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from litellm import completion
 from pydantic import BaseModel, Field
@@ -24,7 +24,7 @@ class DocumentChunkingDirective(Directive):
         default="Use when you need to process long documents to extract information, and the document is too long for a single Map operation. The agent will automatically decide whether to sample chunks (for tasks like categorization, theme extraction) or process all chunks (for comprehensive extraction of all instances). Do not apply if the target operation is already part of a split -> gather -> map -> reduce pipeline. Use different gather configs: 'previous.head' for documents with key metadata/definitions at the start, 'previous.tail' for maintaining references, and 'next.head' only for tables/clauses spanning chunks."
     )
 
-    instantiate_schema_type: Type[BaseModel] = Field(
+    instantiate_schema_type: type[BaseModel] = Field(
         default=DocumentChunkingInstantiateSchema
     )
 
@@ -94,7 +94,7 @@ class DocumentChunkingDirective(Directive):
         """,
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="comprehensive_legal_analysis",
@@ -173,7 +173,7 @@ class DocumentChunkingDirective(Directive):
     def __hash__(self):
         return hash("DocumentChunkingDirective")
 
-    def to_string_for_instantiate(self, original_op: Dict) -> str:
+    def to_string_for_instantiate(self, original_op: dict) -> str:
         """
         Generate a prompt for an agent to instantiate this directive.
 
@@ -242,7 +242,7 @@ class DocumentChunkingDirective(Directive):
         self,
         operators,
         input_file_path,
-        original_op: Dict,
+        original_op: dict,
         agent_llm: str,
         message_history: list | None = None,
     ) -> tuple:
@@ -272,7 +272,7 @@ class DocumentChunkingDirective(Directive):
         last_error = None
         for _ in range(MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS):
             call_cost = 0.0
-            resp = completion(
+            resp: Any = completion(
                 model=agent_llm,
                 messages=message_history,
                 response_format=DocumentChunkingInstantiateSchema,
@@ -298,11 +298,11 @@ class DocumentChunkingDirective(Directive):
 
     def apply(
         self,
-        global_default_model: str,
-        ops_list: List[Dict],
+        global_default_model: str | None,
+        ops_list: list[dict],
         target_op: str,
         rewrite: DocumentChunkingInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         Apply the directive to the pipeline config by replacing the target operation
         with a split -> gather -> map -> reduce sequence.
@@ -431,11 +431,11 @@ class DocumentChunkingDirective(Directive):
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
-        global_default_model: str = None,
+        global_default_model: str | None = None,
         **kwargs,
     ):
         """
