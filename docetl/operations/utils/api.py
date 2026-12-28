@@ -13,6 +13,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
+import litellm
 from litellm import (
     APIConnectionError,
     ModelResponse,
@@ -31,6 +32,8 @@ from rich.text import Text
 
 from docetl.execution import (
     SUPPORTED_LITELLM_BATCH_PROVIDERS,
+    BatchRequest,
+    ExecutionError,
     ExecutionPolicy,
     ExecutionTarget,
     LogicalLLMRequest,
@@ -56,6 +59,7 @@ from .validation import (
     get_user_input_for_schema,
     safe_eval,
     strict_render,
+    validate_output_types,
 )
 
 
@@ -560,17 +564,21 @@ class APIWrapper(object):
             }
             if "gemini" not in model and "claude" not in model:
                 parameters["additionalProperties"] = False
-            tool: dict[str, Any] = {
-                "type": "function",
-                "function": {
-                    "name": "send_output",
-                    "description": "Send output back to the user",
-                    "parameters": parameters,
-                },
+            function: dict[str, Any] = {
+                "name": "send_output",
+                "description": "Send output back to the user",
+                "parameters": parameters,
             }
+            tool: dict[str, Any] = {"type": "function", "function": function}
             if "claude" not in model:
-                tool["additionalProperties"] = False
-                tool["strict"] = True
+                # Raw Batch JSONL bypasses LiteLLM's completion transformations.
+                # Strictness belongs on the function and its parameters.
+                if execution_config.get("_resumable"):
+                    function["strict"] = True
+                    parameters["additionalProperties"] = False
+                else:
+                    tool["additionalProperties"] = False
+                    tool["strict"] = True
             body["tools"] = [tool]
             body["tool_choice"] = {
                 "type": "function",
@@ -590,6 +598,8 @@ class APIWrapper(object):
         calls: list[dict[str, Any]],
         execution_config: dict[str, Any],
         num_validation_retries: int = 0,
+        *,
+        map_inputs: list[dict] | None = None,
     ) -> list[LLMResult]:
         """Compile a list of independent LLM calls and execute them as one plan.
 
@@ -625,6 +635,25 @@ class APIWrapper(object):
                     ),
                     **(execution_config.get("provider_kwargs") or {}),
                 }
+            if map_inputs is not None:
+                if not calls:
+                    return []
+                execution_config["_resumable"] = True
+                if execution_config["provider"] != "openai":
+                    raise ValueError(
+                        "Resumable maps require an OpenAI-compatible model"
+                    )
+                # Name the endpoint LiteLLM would pick, so that a job is never
+                # resumed against another one.
+                default_base = (
+                    litellm.api_base
+                    or os.getenv("OPENAI_BASE_URL")
+                    or os.getenv("OPENAI_API_BASE")
+                )
+                if default_base:
+                    execution_config["provider_kwargs"].setdefault(
+                        "api_base", default_base
+                    )
             policy = replace(policy, config=execution_config)
         results: list[LLMResult | None] = [None] * len(calls)
         logical_requests: list[LogicalLLMRequest] = []
@@ -652,9 +681,17 @@ class APIWrapper(object):
                     None,
                     self.runner.config.get("system_prompt", {}),
                     cache_op_config,
-                    api_base=endpoint.get("api_base") or endpoint.get("base_url"),
+                    # Resumable maps may name their own gateway, whose answers
+                    # must not be mixed with those of the default endpoint.
+                    api_base=(
+                        endpoint.get("api_base") or endpoint.get("base_url")
+                        if map_inputs is None
+                        else execution_config["provider_kwargs"].get("api_base")
+                    ),
                 )
-                cached = c.get(key)
+                # Resume must see the original inputs, even after cache eviction
+                # or a successful chunk from an earlier invocation.
+                cached = c.get(key) if map_inputs is None else None
                 if cached is not None and not call.get("bypass_cache", False):
                     results[index] = LLMResult(
                         response=cached, total_cost=0.0, validated=True
@@ -696,6 +733,9 @@ class APIWrapper(object):
                     selected_policy.config,
                 ),
             )
+
+        if map_inputs is not None:
+            return self._run_batch_map(compile_plan(), map_inputs, pending)
 
         attempts_path = None
         if policy.target is not ExecutionTarget.DIRECT and any(
@@ -816,6 +856,134 @@ class APIWrapper(object):
             )
             for result in results
         ]
+
+    def _run_batch_map(
+        self,
+        plan: PhysicalExecutionPlan,
+        inputs: list[dict[str, Any]],
+        pending: list[tuple[int, str, str]],
+    ) -> list[LLMResult]:
+        """Connect the durable provider protocol to DocETL's row-level cache."""
+        from docetl.execution.resilient import run_resilient
+
+        config = plan.policy.config
+        operation = plan.requests[0].logical.metadata["op_config"]
+        schema = operation["output"]["schema"]
+        structured = (
+            operation["output"].get("mode") == OutputMode.STRUCTURED_OUTPUT.value
+        )
+        bypass = operation.get(
+            "bypass_cache", self.runner.config.get("bypass_cache", False)
+        )
+        endpoint = config["provider_kwargs"].get("api_base")
+        multiplier = float(config.get("cost_multiplier", 1.0 if endpoint else 0.5))
+
+        # Include pass-through fields used in validation, but never client
+        # credentials, polling intervals, current cache contents or chunk limits.
+        digest = hashlib.sha256()
+        for item, request, (_, key, _) in zip(
+            inputs, plan.requests, pending, strict=True
+        ):
+            digest.update(
+                json.dumps(
+                    [key, item, request.body], sort_keys=True, default=str
+                ).encode()
+            )
+        identity = digest.hexdigest()
+        requests = [
+            BatchRequest(f"map-{identity[:16]}-{i:08d}", req.body, req.url)
+            for i, req in enumerate(plan.requests)
+        ]
+        positions = {req.custom_id: i for i, req in enumerate(requests)}
+        costs = [0.0] * len(inputs)
+        outputs: dict[int, dict[str, Any]] = {}
+
+        def valid(index: int, response: ModelResponse) -> bool:
+            try:
+                parsed = self.parse_llm_response(
+                    response, schema=schema, use_structured_output=structured
+                )
+            except (
+                InvalidOutputError,
+                ValueError,
+                TypeError,
+                AttributeError,
+                IndexError,
+                KeyError,
+            ):
+                return False
+            if len(parsed) != 1 or not isinstance(parsed[0], dict):
+                return False
+            output = parsed[0]
+            if not validate_output_types(output, schema)[0]:
+                return False
+            # Never print input rows when a validation rule rejects a result.
+            if not self.validate_output(
+                operation,
+                {**inputs[index], **output},
+                self.runner.console,
+                log_output=False,
+            ):
+                return False
+            outputs[index] = output
+            return True
+
+        def lookup(custom_id: str) -> dict[str, Any] | None:
+            if bypass:
+                return None
+            index = positions[custom_id]
+            response = c.get(pending[index][1])
+            if isinstance(response, ModelResponse) and valid(index, response):
+                return response.model_dump(mode="json")
+            return None
+
+        def accept(custom_id: str, body: dict[str, Any]) -> bool:
+            index = positions[custom_id]
+            _, key, model = pending[index]
+            if not isinstance(body.get("choices"), list) or len(body["choices"]) != 1:
+                return False
+            try:
+                response = ModelResponse(**body)
+            except (TypeError, ValueError, AttributeError, KeyError):
+                return False
+            self._track_token_usage(model, response)
+            costs[index] += completion_cost(response) * multiplier
+            if not valid(index, response):
+                return False
+            c.set(key, response)
+            return True
+
+        with cache as c:
+            bodies = run_resilient(
+                requests,
+                config,
+                identity=identity,
+                lookup=lookup,
+                accept=accept,
+                cancelled=lambda: self.runner.is_cancelled,
+            )
+        results = []
+        for index, req in enumerate(requests):
+            body = bodies.get(req.custom_id)
+            if (
+                body is not None
+                and index not in outputs
+                and not valid(index, ModelResponse(**body))
+            ):
+                raise ExecutionError(f"Invalid persisted batch result {req.custom_id}")
+            response = outputs.get(index)
+            if response is None and not operation.get("skip_on_error", False):
+                raise ExecutionError(
+                    f"Batch request failed: {req.custom_id} (plan {identity})"
+                )
+            results.append(
+                LLMResult(
+                    response=response,
+                    total_cost=costs[index],
+                    validated=response is not None,
+                )
+            )
+        return results
 
     def _cached_call_llm(
         self,
@@ -2284,7 +2452,14 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
         # message = response.choices[0].message
         # return [json.loads(message.content)]
 
-    def validate_output(self, operation: dict, output: dict, console: Console) -> bool:
+    def validate_output(
+        self,
+        operation: dict,
+        output: dict,
+        console: Console,
+        *,
+        log_output: bool = True,
+    ) -> bool:
         """
         Validate the output against the specified validation rules in the operation.
 
@@ -2312,11 +2487,13 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
                 )
                 if not passed:
                     console.log(f"[bold red]Validation failed:[/bold red] {label}")
-                    console.log(f"[yellow]Output:[/yellow] {output}")
+                    if log_output:
+                        console.log(f"[yellow]Output:[/yellow] {output}")
                     return False
             except Exception as e:
-                console.log(f"[bold red]Validation error:[/bold red] {str(e)}")
-                console.log(f"[yellow]Output:[/yellow] {output}")
+                if log_output:
+                    console.log(f"[bold red]Validation error:[/bold red] {str(e)}")
+                    console.log(f"[yellow]Output:[/yellow] {output}")
                 return False
         return True
 

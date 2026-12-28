@@ -75,6 +75,10 @@ jobs:
             tests/test_batch_execution.py
             tests/test_batch_protocol.py
             tests/test_batch_recovery.py
+            tests/test_resilient_gateway.py
+            tests/test_resilient_map.py
+            tests/test_resilient_protocol.py
+            tests/test_resilient_scheduler.py
             tests/test_validation_eval.py
             tests/test_parallel_search.py
             tests/test_repository_examples.py

@@ -136,6 +136,56 @@ class MapOperation(BaseOperation):
                     "LiteLLM batch execution currently supports provider values "
                     + ", ".join(sorted(SUPPORTED_LITELLM_BATCH_PROVIDERS))
                 )
+            resilient = policy.resilient_map(self.type)
+            if resilient:
+                if not self.prompt or not self.output or not self.output.get("schema"):
+                    raise ValueError("Batch map requires a prompt and output schema")
+                if self.output.get("mode", "tools") not in (
+                    "tools",
+                    "structured_output",
+                ):
+                    raise ValueError("Unsupported batch output mode")
+                if (
+                    self.output.get("n", 1) != 1
+                    or self.litellm_completion_kwargs.get("n", 1) != 1
+                ):
+                    raise ValueError("Batch map requires exactly one choice")
+                if any(callable(rule) for rule in self.validation_rules or []):
+                    raise ValueError(
+                        "Batch map supports only local expression validation"
+                    )
+                for key in (
+                    "retriever",
+                    "cascade",
+                    "manually_fix_errors",
+                    "flush_partial_result",
+                    "flush_partial_results",
+                    "num_retries_on_validate_failure",
+                ):
+                    if getattr(self, key, None):
+                        raise ValueError(f"Batch map cannot be combined with {key}")
+                # Only inference parameters belong in a provider JSONL file.
+                allowed = {
+                    "temperature",
+                    "top_p",
+                    "max_tokens",
+                    "max_completion_tokens",
+                    "seed",
+                    "stop",
+                    "frequency_penalty",
+                    "presence_penalty",
+                    "n",
+                    "reasoning_effort",
+                    "logit_bias",
+                    "logprobs",
+                    "top_logprobs",
+                }
+                unknown = self.litellm_completion_kwargs.keys() - allowed
+                if unknown:
+                    raise ValueError(
+                        f"Unsupported batch completion options: {sorted(unknown)}. "
+                        "Configure the client in execution.provider_kwargs"
+                    )
             incompatible = [
                 name
                 for name, value in (
@@ -405,6 +455,13 @@ Reference anchors:"""
                 "the passing rows are not known until after the plan completes"
             )
 
+        execution = self.config["execution"]
+        resilient = ExecutionPolicy.from_config(execution).resilient_map(
+            self.config["type"]
+        )
+        if resilient and self.runner.api.fallback_models_config:
+            raise ValueError("Batch map cannot be combined with fallback models")
+
         prepared: list[tuple[dict, str, str]] = []
         calls: list[dict[str, Any]] = []
         model = self.config.get("model", self.default_model)
@@ -448,8 +505,9 @@ Reference anchors:"""
 
         llm_results = self.runner.api.call_llm_compiled(
             calls,
-            self.config["execution"],
+            execution,
             num_validation_retries=self.num_retries_on_validate_failure,
+            map_inputs=input_data if resilient else None,
         )
         structured_mode = (
             self.config.get("output", {}).get("mode")
@@ -469,11 +527,15 @@ Reference anchors:"""
                 raise ExecutionError(
                     f"Batch request failed in operation {self.config['name']!r}"
                 )
-            outputs = self.runner.api.parse_llm_response(
-                llm_result.response,
-                schema=self.config["output"]["schema"],
-                manually_fix_errors=self.manually_fix_errors,
-                use_structured_output=structured_mode,
+            outputs = (
+                [llm_result.response]
+                if resilient
+                else self.runner.api.parse_llm_response(
+                    llm_result.response,
+                    schema=self.config["output"]["schema"],
+                    manually_fix_errors=self.manually_fix_errors,
+                    use_structured_output=structured_mode,
+                )
             )
             for parsed in outputs:
                 output = {**item, **parsed}

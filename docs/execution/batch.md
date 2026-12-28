@@ -18,10 +18,11 @@ This is different from `batch_prompt`:
 
 | Feature | What is batched | LLM requests |
 | --- | --- | --- |
+| Ordinary map | Concurrent immediate calls | One request per row |
 | `batch_prompt` | Several input rows inside one prompt | One request per group of rows |
-| `execution.mode: batch` | The execution schedule | One request per row, submitted as one job |
+| `execution.mode: batch` | The execution schedule | One request per row across one or more jobs |
 
-The second form preserves row-level prompts and output parsing while moving
+Native provider execution preserves row-level prompts and output parsing while moving
 execution out of the per-row thread pool — for example onto a provider Batch
 API, where OpenAI sells the same tokens at a 50% discount in exchange for a
 completion window of up to 24 hours.
@@ -121,7 +122,7 @@ supported providers changing `openai/gpt-6-luna` to a model such as
 alias or custom routing. If you use a LiteLLM model alias for multi-account
 routing, set `routing_model` in the execution block as well.
 
-DocETL applies OpenAI's published 0.5 batch price multiplier to its estimated
+For the hosted OpenAI endpoint, DocETL applies the published 0.5 batch price multiplier to its estimated
 cost only when `provider: openai`. Other providers set their own batch pricing
 and lifecycle rules, so set `cost_multiplier` explicitly if you want the
 estimated cost to reflect them.
@@ -129,6 +130,91 @@ estimated cost to reflect them.
 Provider batches are split at 50,000 requests or 200 MB by default, matching
 OpenAI's per-batch limits. Set `max_batch_requests` or `max_batch_bytes` to a
 smaller provider-specific limit when needed.
+
+## Resumable OpenAI-compatible map jobs
+
+Set `max_concurrent_batches` or `max_request_retries` on an independent text map with `mode: batch` to select this lifecycle. It is for large or costly jobs: DocETL records each submission before sending it, so a crash never pays for the same job twice, and it can keep several jobs in flight. The runner waits for output while the provider schedules the work asynchronously. You can stop and restart the runner. The native path never calls synchronous inference.
+
+### OpenAI
+
+Set `OPENAI_API_KEY` in the process environment. This example submits at most two outstanding jobs.
+
+```yaml
+- name: classify_documents
+  type: map
+  model: openai/gpt-4o-mini
+  prompt: "Classify this document: {{ input.text }}"
+  output:
+    mode: structured_output
+    schema:
+      category: string
+  execution:
+    mode: batch
+    backend: litellm
+    provider: openai
+    max_batch_requests: 10000
+    max_concurrent_batches: 2
+    completion_window: 24h
+    poll_interval_seconds: 30
+    max_request_retries: 2
+    work_dir: .docetl/batches
+```
+
+### OpenShift AI with llm-d Batch Gateway
+
+Use an authenticated batch ingress. Replace the example host and model with your deployment's values. The `openai/` prefix selects the protocol adapter. The JSONL request carries the remaining model name.
+
+```yaml
+- name: classify_documents
+  type: map
+  model: openai/my-model
+  prompt: "Classify this document: {{ input.text }}"
+  output:
+    mode: structured_output
+    schema:
+      category: string
+  execution:
+    mode: batch
+    backend: litellm
+    provider: openai
+    provider_kwargs:
+      api_base: https://batch.example.internal/v1
+    max_batch_requests: 500
+    max_concurrent_batches: 1
+    completion_window: 24h
+    poll_interval_seconds: 60
+    max_request_retries: 2
+    cost_multiplier: 0
+    work_dir: /data/docetl/batches
+```
+
+Supply the gateway bearer credential through `OPENAI_API_KEY` in a dedicated process environment or inject `provider_kwargs.api_key` at runtime. Keep credentials out of YAML. Use the [gateway's trusted authentication proxy](https://github.com/llm-d/llm-d-batch-gateway/blob/main/docs/guides/security.md) for tenant identity. Confirm the model supports JSON schema output or use DocETL's default function mode with a model that supports `send_output`.
+
+The client uploads to `/v1/files`, submits to `/v1/batches`, polls the batch ID and downloads both available result files. Each JSONL row targets `/v1/chat/completions`. A custom endpoint defaults to a cost multiplier of 1. Set 0 to disable estimated model costs on private infrastructure.
+
+### Limits and validation
+
+- Jobs are limited to 50,000 requests and 200,000,000 encoded bytes by default. Lower these with `max_batch_requests` and `max_batch_bytes`. A single oversized row fails before submission.
+- `max_concurrent_batches` defaults to 1 per execution plan. Other pipelines can submit their own jobs. The provider controls token admission. The ordinary per-call limiter applies to synchronous inference.
+- `completion_window` defaults to `24h`. Use a window supported by your gateway. Polling defaults to 30 seconds. An optional positive `timeout_seconds` bounds local waiting for a job and leaves its remote ID available to resume.
+- Without either option, batch maps behave as described in the rest of this page, whichever provider they name.
+- Use one choice per row. Local string expressions under `validate` run against merged output. The native path rejects interactive repair, callable rules, retrieval, calibration, agents, gleaning, PDF input, prompt packing and routing fallbacks. Use `max_request_retries` for schema or validation failures. The separate deadline fallback mode cannot be combined with these scheduling options.
+
+### Restart and failure recovery
+
+Use a persistent, access-controlled `work_dir` with POSIX locking. The files contain prompts and model responses. Keep separate tenants in separate working directories and response caches. Pipeline checkpoints under `intermediate_dir` still represent completed operations.
+
+Finish any active job of a map before adding these options to it. The two lifecycles store jobs in different layouts, so neither resumes the other's.
+
+Rerun the same input and operation with the same work directory. The plan records original positions, validated cache hits and chunk membership. Cache eviction, changing the polling interval or adjusting the concurrency limit does not repartition submitted requests. Changing chunk sizes affects new plans. Bypassing the response cache still permits job recovery.
+
+DocETL records each upload and job ID, restores results by `custom_id` and checkpoints each attempt. It retries transient failures, invalid output and unfinished expired rows in new batch jobs, up to two additional attempts by default. Set `max_request_retries: 0` to disable resubmission. HTTP 429 responses use bounded transport retries and honor `Retry-After`. Duplicate, foreign or corrupt results stop execution. Permanent or exhausted rows fail the map unless `skip_on_error` is set. Explicit remote cancellation preserves available successes and stops automatic submission.
+
+If the process loses a submission acknowledgement, `submission_pending` remains set in the attempt's `manifest.json`. Stop other runners and match `input_file_id` against the provider's jobs. Back up the manifest. For a confirmed match, record its `batch_id` and set `submission_pending` to false. Remove the `submission_pending` key entirely without a job ID only if the provider confirms it rejected the request. If uncertain, leave the plan stopped. Deleting the directory can cause duplicate work.
+
+### Optional live compatibility probe
+
+Set `DOCETL_BATCH_E2E=1`, `DOCETL_BATCH_API_BASE`, `DOCETL_BATCH_MODEL` and `DOCETL_BATCH_API_KEY` for a test deployment. Run `pytest tests/test_resilient_gateway.py -k test_live`. This sends real requests and may incur charges. The default suite uses a local HTTP server.
 
 ## Offline batches with vLLM
 
@@ -198,7 +284,7 @@ ordinary DocETL calls through LiteLLM. That provides continuous batching inside
 the server, but it is not a durable offline job and does not start or stop GPU
 capacity. Use the vLLM backend above when the job lifecycle is the objective.
 
-## Durability and ordering
+## Durability and ordering for other compiled jobs
 
 DocETL writes batch artifacts under `.docetl/batches/<job-hash>/` by default:
 
@@ -229,7 +315,7 @@ the directory; an object-store mount is not automatically a distributed lock.
 Use `work_dir` to put these artifacts on persistent storage when the process
 or node filesystem is ephemeral.
 
-One narrow window remains: if the process dies after a provider accepts a job
+Outside resumable maps, one narrow window remains: if the process dies after a provider accepts a job
 but before the returned job ID reaches the manifest, a rerun cannot discover
 the unrecorded job and may submit another. Closing it would require provider
 idempotency support or an external job registry, so DocETL promises resume

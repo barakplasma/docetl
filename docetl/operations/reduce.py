@@ -191,6 +191,7 @@ class ReduceOperation(BaseOperation):
             if self.execution is None:
                 return self
             policy = ExecutionPolicy.from_config(self.execution)
+            policy.resilient_map(self.type)
             if (
                 policy.target is ExecutionTarget.PROVIDER_BATCH
                 and self.execution.get("provider", "openai")
