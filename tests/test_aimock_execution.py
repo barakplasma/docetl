@@ -8,19 +8,20 @@ Needs a running aimock (https://github.com/CopilotKit/aimock); CI starts one:
 To record again after changing a prompt or schema (costs well under a cent):
 delete tests/fixtures/aimock/recorded/openai-*.json, export a real OPENAI_API_KEY, then
 
-    python -m tests.test_aimock_execution   # one real provider batch
+    python -m tests.test_aimock_execution   # three real provider batches
     npx -p @copilotkit/aimock@1.62.0 llmock --record --port 4010 \\
         --provider-openai https://api.openai.com -f tests/fixtures/aimock
     AIMOCK_URL=http://127.0.0.1:4010 pytest tests/test_aimock_execution.py
     git add -f tests/fixtures/aimock          # *.json is gitignored
 """
 
+import json
 import os
-import shutil
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
+import litellm
 import pytest
 import requests
 
@@ -29,6 +30,7 @@ from docetl.operations.reduce import ReduceOperation
 from docetl.runner import DSLRunner
 
 BATCH_OUTPUT = Path(__file__).parent / "fixtures/aimock/batch_output.jsonl"
+RESUMABLE_OUTPUT = BATCH_OUTPUT.with_name("resumable_batch_output.jsonl")
 AIMOCK_URL = os.environ.get("AIMOCK_URL")
 pytestmark = pytest.mark.skipif(not AIMOCK_URL, reason="needs AIMOCK_URL")
 
@@ -103,34 +105,79 @@ def test_direct_reduce_with_string_key_matches_uncompiled(runner):
     }
 
 
+def _batch_count():
+    response = requests.get(
+        f"{AIMOCK_URL}/v1/batches", params={"limit": 100}, timeout=10
+    )
+    response.raise_for_status()
+    return len(response.json()["data"])
+
+
 def test_provider_batch_runs_full_lifecycle_and_resumes(runner, tmp_path, monkeypatch):
     # aimock plays the upload/create/poll steps but answers every row with fixed
     # text, so the download returns the output file of a real OpenAI batch.
     recorded = SimpleNamespace(text=BATCH_OUTPUT.read_text())
     monkeypatch.setattr("litellm.file_content", lambda **_: recorded)
 
-    def batch_count():
-        response = requests.get(
-            f"{AIMOCK_URL}/v1/batches", params={"limit": 100}, timeout=10
-        )
-        response.raise_for_status()
-        return len(response.json()["data"])
-
     execution = {
         "mode": "batch",
         "poll_interval_seconds": 0,
         "work_dir": str(tmp_path),
     }
-    before = batch_count()
+    before = _batch_count()
     first = _execute(MapOperation, runner, MAP, ITEMS, execution)
     assert first == LABELED
-    assert batch_count() == before + 1
+    assert _batch_count() == before + 1
 
     # Resume from the recorded job ID alone: no second job may be submitted.
     for output in tmp_path.glob("*/output.jsonl"):
         output.unlink()
     assert _execute(MapOperation, runner, MAP, ITEMS, execution) == first
-    assert batch_count() == before + 1
+    assert _batch_count() == before + 1
+
+
+# One row per job, so two jobs run at the same time.
+RESUMABLE = {
+    "mode": "batch",
+    "max_batch_requests": 1,
+    "max_concurrent_batches": 2,
+}
+
+
+def test_resumable_jobs_continue_after_a_crash(runner, tmp_path, monkeypatch):
+    # IDs end in the row number; the rest is a hash that covers the server URL.
+    recorded = {
+        row["custom_id"].rsplit("-", 1)[1]: row
+        for row in map(json.loads, RESUMABLE_OUTPUT.read_text().splitlines())
+    }
+    aimock_file_content = litellm.file_content
+
+    def recorded_file_content(**kwargs):
+        lines = aimock_file_content(**kwargs).text.splitlines()
+        ids = [json.loads(line)["custom_id"] for line in lines]
+        rows = [{**recorded[id.rsplit("-", 1)[1]], "custom_id": id} for id in ids]
+        return SimpleNamespace(text="\n".join(map(json.dumps, rows)))
+
+    def crash(**_):
+        raise RuntimeError("process died")
+
+    execution = {**RESUMABLE, "poll_interval_seconds": 0, "work_dir": str(tmp_path)}
+    before = _batch_count()
+    with (
+        monkeypatch.context() as patch,
+        pytest.raises(RuntimeError, match="process died"),
+    ):
+        patch.setattr("litellm.file_content", crash)
+        _execute(MapOperation, runner, MAP, ITEMS, execution)
+    submitted = _batch_count() - before
+    assert submitted >= 1
+
+    monkeypatch.setattr("litellm.file_content", recorded_file_content)
+    assert _execute(MapOperation, runner, MAP, ITEMS, execution) == LABELED
+    assert _batch_count() == before + 2
+    # A finished plan replays from disk.
+    assert _execute(MapOperation, runner, MAP, ITEMS, execution) == LABELED
+    assert _batch_count() == before + 2
 
 
 def test_missed_deadline_falls_back_to_direct_calls(runner, tmp_path):
@@ -145,8 +192,14 @@ def test_missed_deadline_falls_back_to_direct_calls(runner, tmp_path):
     assert output == LABELED
 
 
-if __name__ == "__main__":  # record BATCH_OUTPUT with one real provider batch
+def _record(execution, output):
     with tempfile.TemporaryDirectory() as work_dir:
-        batch = {"mode": "batch", "poll_interval_seconds": 5, "work_dir": work_dir}
-        assert _execute(MapOperation, _runner(), MAP, ITEMS, batch) == LABELED
-        shutil.copy(next(Path(work_dir).glob("*/output.jsonl")), BATCH_OUTPUT)
+        execution = {**execution, "poll_interval_seconds": 5, "work_dir": work_dir}
+        assert _execute(MapOperation, _runner(), MAP, ITEMS, execution) == LABELED
+        files = sorted(Path(work_dir).rglob("output.jsonl"))
+        output.write_text("".join(path.read_text() for path in files))
+
+
+if __name__ == "__main__":  # record the outputs of real provider batches
+    _record({"mode": "batch"}, BATCH_OUTPUT)
+    _record(RESUMABLE, RESUMABLE_OUTPUT)
