@@ -1,0 +1,2729 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+      
+        <link rel="prev" href="../../retrievers/">
+      
+      
+        <link rel="next" href="../interactive-progress/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/docetl-favicon-color.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Deferred Batch Execution - docetl docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CSource+Code+Pro:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"Source Code Pro"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="#FDB515">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#deferred-batch-execution" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="docetl docs" class="md-header__button md-logo" aria-label="docetl docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M0 112c0-41.5 31.6-75.6 72-79.6V32h280c53 0 96 43 96 96v176H272c-39.8 0-72 32.2-72 72v60c0 24.3-19.7 44-44 44s-44-19.7-44-44V208H48c-26.5 0-48-21.5-48-48zm236.8 368c7.1-13.1 11.2-28.1 11.2-44v-60c0-13.3 10.7-24 24-24h248c13.3 0 24 10.7 24 24v24c0 44.2-35.8 80-80 80zM80 80c-17.7 0-32 14.3-32 32v48h64v-48c0-17.7-14.3-32-32-32"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            docetl docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Deferred Batch Execution
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="#FDB515" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m14.3 16-.7-2h-3.2l-.7 2H7.8L11 7h2l3.2 9zM20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12zm-9.15 3.96h2.3L12 9z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="#FDB515" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="#FDB515" aria-label="Switch to system preference" type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ucbepic/docetl" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    ucbepic/docetl
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../.." class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting Started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../../concepts/pipelines/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  User Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../optimization/overview/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Optimization
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../python/examples/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Tutorials &amp; Examples
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../developer-reference/moar-extensibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Developer Reference
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../playground/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Tools &amp; Resources
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="docetl docs" class="md-nav__button md-logo" aria-label="docetl docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M0 112c0-41.5 31.6-75.6 72-79.6V32h280c53 0 96 43 96 96v176H272c-39.8 0-72 32.2-72 72v60c0 24.3-19.7 44-44 44s-44-19.7-44-44V208H48c-26.5 0-48-21.5-48-48zm236.8 368c7.1-13.1 11.2-28.1 11.2-44v-60c0-13.3 10.7-24 24-24h248c13.3 0 24 10.7 24 24v24c0 44.2-35.8 80-80 80zM80 80c-17.7 0-32 14.3-32 32v48h64v-48c0-17.7-14.3-32-32-32"></path></svg>
+
+    </a>
+    docetl docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ucbepic/docetl" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    ucbepic/docetl
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../.." class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+      
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked="">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../pandas/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guide
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipelines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets &amp; Frames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/operators/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operators &amp; Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/schemas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Output Schemas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+      
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2_5">
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LLM-Powered Operators
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    LLM-Powered Operators
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/resolve/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resolve
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/reduce/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reduce
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/parallel-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parallel Map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/filter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Filter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/decide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/equijoin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equijoin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/rank/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rank
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/cluster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cluster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/link-resolve/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Link Resolve
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+      
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2_6">
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auxiliary Operators
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Auxiliary Operators
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/split/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Split
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/gather/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gather
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/unnest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unnest
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/sample/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sample
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/topk/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TopK
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operators/code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../retrievers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retrievers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deferred Batch Execution
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deferred Batch Execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#direct-execution-through-the-compiler" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Direct execution through the compiler
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hosted-provider-batches-through-litellm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hosted provider batches through LiteLLM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resumable-openai-compatible-map-jobs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resumable OpenAI-compatible map jobs
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Resumable OpenAI-compatible map jobs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#openai" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OpenAI
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#openshift-ai-with-llm-d-batch-gateway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OpenShift AI with llm-d Batch Gateway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits-and-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits and validation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#restart-and-failure-recovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Restart and failure recovery
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#optional-live-compatibility-probe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional live compatibility probe
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#offline-batches-with-vllm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Offline batches with vLLM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#durability-and-ordering-for-other-compiled-jobs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Durability and ordering for other compiled jobs
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Durability and ordering for other compiled jobs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#deadline-fallback" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deadline fallback
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#batches-and-dependent-operations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Batches and dependent operations
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Batches and dependent operations">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#validation-retries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Validation retries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fold-and-merge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fold and merge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#current-compatibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Current compatibility
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../interactive-progress/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interactive Progress View
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api-reference/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../optimization/overview/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optimization
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../python/examples/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials &amp; Examples
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    
+  
+  
+  
+    <a href="../../developer-reference/moar-extensibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer Reference
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    
+  
+  
+  
+    <a href="../../playground/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools &amp; Resources
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+  
+
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#direct-execution-through-the-compiler" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Direct execution through the compiler
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hosted-provider-batches-through-litellm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hosted provider batches through LiteLLM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resumable-openai-compatible-map-jobs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resumable OpenAI-compatible map jobs
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Resumable OpenAI-compatible map jobs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#openai" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OpenAI
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#openshift-ai-with-llm-d-batch-gateway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OpenShift AI with llm-d Batch Gateway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits-and-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits and validation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#restart-and-failure-recovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Restart and failure recovery
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#optional-live-compatibility-probe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional live compatibility probe
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#offline-batches-with-vllm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Offline batches with vLLM
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#durability-and-ordering-for-other-compiled-jobs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Durability and ordering for other compiled jobs
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Durability and ordering for other compiled jobs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#deadline-fallback" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deadline fallback
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#batches-and-dependent-operations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Batches and dependent operations
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Batches and dependent operations">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#validation-retries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Validation retries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fold-and-merge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fold and merge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#current-compatibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Current compatibility
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+                
+
+
+
+
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="deferred-batch-execution">Deferred Batch Execution</h1>
+<p>DocETL normally sends each LLM request immediately from a per-row thread pool.
+Adding an <code>execution</code> block to a map or reduce operation routes the same
+requests through a small execution compiler instead: the operation renders its
+prompts into provider-neutral logical requests, and the configured policy
+decides whether they run as concurrent direct calls, as a hosted provider
+Batch job, or as an offline <code>vllm run-batch</code> job.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../assets/batch-execution.svg" data-desc-position="bottom"><img alt="Prompts that miss the cache become one execution plan, which runs as direct calls, a provider batch job, or an offline vLLM run. Provider job IDs are saved to disk so a rerun resumes them, and a missed deadline falls back to direct calls. Results are matched by custom_id and parsed." src="../../assets/batch-execution.svg"></a></p>
+<p>Caching, schema parsing, and operation semantics sit above this boundary, so
+changing the physical target does not change prompts or result parsing.
+Omitting <code>execution</code> leaves the operation on DocETL's original direct path,
+unchanged.</p>
+<p>This is different from <code>batch_prompt</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>What is batched</th>
+<th>LLM requests</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ordinary map</td>
+<td>Concurrent immediate calls</td>
+<td>One request per row</td>
+</tr>
+<tr>
+<td><code>batch_prompt</code></td>
+<td>Several input rows inside one prompt</td>
+<td>One request per group of rows</td>
+</tr>
+<tr>
+<td><code>execution.mode: batch</code></td>
+<td>The execution schedule</td>
+<td>One request per row across one or more jobs</td>
+</tr>
+</tbody>
+</table>
+<p>Native provider execution preserves row-level prompts and output parsing while moving
+execution out of the per-row thread pool — for example onto a provider Batch
+API, where OpenAI sells the same tokens at a 50% discount in exchange for a
+completion window of up to 24 hours.</p>
+<h2 id="direct-execution-through-the-compiler">Direct execution through the compiler</h2>
+<p>Explicit direct mode runs the compiled requests with ordinary concurrent
+LiteLLM completions. It is useful for testing an operation's compiled requests
+cheaply before moving a high-volume operation to a batch backend.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio"><input id="__tabbed_1_2" name="__tabbed_1" type="radio"><div class="tabbed-labels"><label for="__tabbed_1_1">YAML</label><label for="__tabbed_1_2">Python</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">extract_facts</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">map</span>
+<span class="w">  </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">gpt-6-luna</span>
+<span class="w">  </span><span class="nt">prompt</span><span class="p">:</span><span class="w"> </span><span class="s">"Extract</span><span class="nv"> </span><span class="s">facts</span><span class="nv"> </span><span class="s">from</span><span class="nv"> </span><span class="s">{{</span><span class="nv"> </span><span class="s">input.text</span><span class="nv"> </span><span class="s">}}"</span>
+<span class="w">  </span><span class="nt">output</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">schema</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">facts</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">list[str]</span>
+<span class="w">  </span><span class="nt">execution</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">direct</span>
+<span class="w">    </span><span class="nt">concurrency</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">20</span>
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="n">facts</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">docetl</span><span class="o">.</span><span class="n">read_json</span><span class="p">(</span><span class="s2">"documents.json"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">map</span><span class="p">(</span>
+        <span class="n">prompt</span><span class="o">=</span><span class="s2">"Extract facts from {{ input.text }}"</span><span class="p">,</span>
+        <span class="n">output</span><span class="o">=</span><span class="p">{</span><span class="s2">"schema"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"facts"</span><span class="p">:</span> <span class="s2">"list[str]"</span><span class="p">}},</span>
+        <span class="n">model</span><span class="o">=</span><span class="s2">"gpt-6-luna"</span><span class="p">,</span>
+        <span class="n">execution</span><span class="o">=</span><span class="p">{</span><span class="s2">"mode"</span><span class="p">:</span> <span class="s2">"direct"</span><span class="p">,</span> <span class="s2">"concurrency"</span><span class="p">:</span> <span class="mi">20</span><span class="p">},</span>
+    <span class="p">)</span>
+    <span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+</div>
+<h2 id="hosted-provider-batches-through-litellm">Hosted provider batches through LiteLLM</h2>
+<p>DocETL uses LiteLLM's Files and Batches abstraction for the hosted job
+lifecycle. LiteLLM currently documents Batch support for OpenAI, Azure OpenAI,
+Vertex AI, Bedrock, and hosted vLLM. This is a smaller set than the providers
+supported by ordinary LiteLLM completions.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio"><input id="__tabbed_2_2" name="__tabbed_2" type="radio"><div class="tabbed-labels"><label for="__tabbed_2_1">YAML</label><label for="__tabbed_2_2">Python</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">classify_documents</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">map</span>
+<span class="w">  </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openai/gpt-6-luna</span>
+<span class="w">  </span><span class="nt">litellm_completion_kwargs</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">reasoning_effort</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">none</span>
+<span class="w">  </span><span class="nt">prompt</span><span class="p">:</span><span class="w"> </span><span class="s">"Classify</span><span class="nv"> </span><span class="s">this</span><span class="nv"> </span><span class="s">document:</span><span class="nv"> </span><span class="s">{{</span><span class="nv"> </span><span class="s">input.text</span><span class="nv"> </span><span class="s">}}"</span>
+<span class="w">  </span><span class="nt">output</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">schema</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">category</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
+<span class="w">  </span><span class="nt">execution</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">batch</span>
+<span class="w">    </span><span class="nt">backend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">litellm</span>
+<span class="w">    </span><span class="nt">provider</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openai</span><span class="w"> </span><span class="c1"># optional when it can be inferred from model</span>
+<span class="w">    </span><span class="nt">completion_window</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">24h</span>
+<span class="w">    </span><span class="nt">poll_interval_seconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="n">results</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">docetl</span><span class="o">.</span><span class="n">read_json</span><span class="p">(</span><span class="s2">"documents.json"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">map</span><span class="p">(</span>
+        <span class="n">prompt</span><span class="o">=</span><span class="s2">"Classify this document: {{ input.text }}"</span><span class="p">,</span>
+        <span class="n">output</span><span class="o">=</span><span class="p">{</span><span class="s2">"schema"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"category"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">}},</span>
+        <span class="n">model</span><span class="o">=</span><span class="s2">"openai/gpt-6-luna"</span><span class="p">,</span>
+        <span class="n">litellm_completion_kwargs</span><span class="o">=</span><span class="p">{</span><span class="s2">"reasoning_effort"</span><span class="p">:</span> <span class="s2">"none"</span><span class="p">},</span>
+        <span class="n">execution</span><span class="o">=</span><span class="p">{</span>
+            <span class="s2">"mode"</span><span class="p">:</span> <span class="s2">"batch"</span><span class="p">,</span>
+            <span class="s2">"backend"</span><span class="p">:</span> <span class="s2">"litellm"</span><span class="p">,</span>
+            <span class="s2">"provider"</span><span class="p">:</span> <span class="s2">"openai"</span><span class="p">,</span>
+            <span class="s2">"completion_window"</span><span class="p">:</span> <span class="s2">"24h"</span><span class="p">,</span>
+            <span class="s2">"poll_interval_seconds"</span><span class="p">:</span> <span class="mi">30</span><span class="p">,</span>
+        <span class="p">},</span>
+    <span class="p">)</span>
+    <span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+</div>
+<p><code>reasoning_effort: none</code> is needed for <code>gpt-6-luna</code>: batch rows use OpenAI's Chat
+Completions endpoint, where that model rejects tool calls while reasoning is on.
+Without it, every row in the batch fails.</p>
+<p>DocETL infers the provider adapter from a normal LiteLLM model string, so for
+supported providers changing <code>openai/gpt-6-luna</code> to a model such as
+<code>vertex_ai/gemini-...</code> is enough. Set <code>provider</code> explicitly when using a model
+alias or custom routing. If you use a LiteLLM model alias for multi-account
+routing, set <code>routing_model</code> in the execution block as well.</p>
+<p>For the hosted OpenAI endpoint, DocETL applies the published 0.5 batch price multiplier to its estimated
+cost only when <code>provider: openai</code>. Other providers set their own batch pricing
+and lifecycle rules, so set <code>cost_multiplier</code> explicitly if you want the
+estimated cost to reflect them.</p>
+<p>Provider batches are split at 50,000 requests or 200 MB by default, matching
+OpenAI's per-batch limits. Set <code>max_batch_requests</code> or <code>max_batch_bytes</code> to a
+smaller provider-specific limit when needed.</p>
+<h2 id="resumable-openai-compatible-map-jobs">Resumable OpenAI-compatible map jobs</h2>
+<p>Set <code>max_concurrent_batches</code> or <code>max_request_retries</code> on an independent text map with <code>mode: batch</code> to select this lifecycle. It is for large or costly jobs: DocETL records each submission before sending it, so a crash never pays for the same job twice, and it can keep several jobs in flight. The runner waits for output while the provider schedules the work asynchronously. You can stop and restart the runner. The native path never calls synchronous inference.</p>
+<h3 id="openai">OpenAI</h3>
+<p>Set <code>OPENAI_API_KEY</code> in the process environment. This example submits at most two outstanding jobs.</p>
+<div class="highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">classify_documents</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">map</span>
+<span class="w">  </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openai/gpt-4o-mini</span>
+<span class="w">  </span><span class="nt">prompt</span><span class="p">:</span><span class="w"> </span><span class="s">"Classify</span><span class="nv"> </span><span class="s">this</span><span class="nv"> </span><span class="s">document:</span><span class="nv"> </span><span class="s">{{</span><span class="nv"> </span><span class="s">input.text</span><span class="nv"> </span><span class="s">}}"</span>
+<span class="w">  </span><span class="nt">output</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">structured_output</span>
+<span class="w">    </span><span class="nt">schema</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">category</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
+<span class="w">  </span><span class="nt">execution</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">batch</span>
+<span class="w">    </span><span class="nt">backend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">litellm</span>
+<span class="w">    </span><span class="nt">provider</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openai</span>
+<span class="w">    </span><span class="nt">max_batch_requests</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10000</span>
+<span class="w">    </span><span class="nt">max_concurrent_batches</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<span class="w">    </span><span class="nt">completion_window</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">24h</span>
+<span class="w">    </span><span class="nt">poll_interval_seconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
+<span class="w">    </span><span class="nt">max_request_retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<span class="w">    </span><span class="nt">work_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">.docetl/batches</span>
+</code></pre></div>
+<h3 id="openshift-ai-with-llm-d-batch-gateway">OpenShift AI with llm-d Batch Gateway</h3>
+<p>Use an authenticated batch ingress. Replace the example host and model with your deployment's values. The <code>openai/</code> prefix selects the protocol adapter. The JSONL request carries the remaining model name.</p>
+<div class="highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">classify_documents</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">map</span>
+<span class="w">  </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openai/my-model</span>
+<span class="w">  </span><span class="nt">prompt</span><span class="p">:</span><span class="w"> </span><span class="s">"Classify</span><span class="nv"> </span><span class="s">this</span><span class="nv"> </span><span class="s">document:</span><span class="nv"> </span><span class="s">{{</span><span class="nv"> </span><span class="s">input.text</span><span class="nv"> </span><span class="s">}}"</span>
+<span class="w">  </span><span class="nt">output</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">structured_output</span>
+<span class="w">    </span><span class="nt">schema</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">category</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
+<span class="w">  </span><span class="nt">execution</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">batch</span>
+<span class="w">    </span><span class="nt">backend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">litellm</span>
+<span class="w">    </span><span class="nt">provider</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openai</span>
+<span class="w">    </span><span class="nt">provider_kwargs</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">api_base</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://batch.example.internal/v1</span>
+<span class="w">    </span><span class="nt">max_batch_requests</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">500</span>
+<span class="w">    </span><span class="nt">max_concurrent_batches</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="w">    </span><span class="nt">completion_window</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">24h</span>
+<span class="w">    </span><span class="nt">poll_interval_seconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">60</span>
+<span class="w">    </span><span class="nt">max_request_retries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<span class="w">    </span><span class="nt">cost_multiplier</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<span class="w">    </span><span class="nt">work_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/data/docetl/batches</span>
+</code></pre></div>
+<p>Supply the gateway bearer credential through <code>OPENAI_API_KEY</code> in a dedicated process environment or inject <code>provider_kwargs.api_key</code> at runtime. Keep credentials out of YAML. Use the <a href="https://github.com/llm-d/llm-d-batch-gateway/blob/main/docs/guides/security.md">gateway's trusted authentication proxy</a> for tenant identity. Confirm the model supports JSON schema output or use DocETL's default function mode with a model that supports <code>send_output</code>.</p>
+<p>The client uploads to <code>/v1/files</code>, submits to <code>/v1/batches</code>, polls the batch ID and downloads both available result files. Each JSONL row targets <code>/v1/chat/completions</code>. A custom endpoint defaults to a cost multiplier of 1. Set 0 to disable estimated model costs on private infrastructure.</p>
+<h3 id="limits-and-validation">Limits and validation</h3>
+<ul>
+<li>Jobs are limited to 50,000 requests and 200,000,000 encoded bytes by default. Lower these with <code>max_batch_requests</code> and <code>max_batch_bytes</code>. A single oversized row fails before submission.</li>
+<li><code>max_concurrent_batches</code> defaults to 1 per execution plan. Other pipelines can submit their own jobs. The provider controls token admission. The ordinary per-call limiter applies to synchronous inference.</li>
+<li><code>completion_window</code> defaults to <code>24h</code>. Use a window supported by your gateway. Polling defaults to 30 seconds. An optional positive <code>timeout_seconds</code> bounds local waiting for a job and leaves its remote ID available to resume.</li>
+<li>Without either option, batch maps behave as described in the rest of this page, whichever provider they name.</li>
+<li>Use one choice per row. Local string expressions under <code>validate</code> run against merged output. The native path rejects interactive repair, callable rules, retrieval, calibration, agents, gleaning, PDF input, prompt packing and routing fallbacks. Use <code>max_request_retries</code> for schema or validation failures. The separate deadline fallback mode cannot be combined with these scheduling options.</li>
+</ul>
+<h3 id="restart-and-failure-recovery">Restart and failure recovery</h3>
+<p>Use a persistent, access-controlled <code>work_dir</code> with POSIX locking. The files contain prompts and model responses. Keep separate tenants in separate working directories and response caches. Pipeline checkpoints under <code>intermediate_dir</code> still represent completed operations.</p>
+<p>Finish any active job of a map before adding these options to it. The two lifecycles store jobs in different layouts, so neither resumes the other's.</p>
+<p>Rerun the same input and operation with the same work directory. The plan records original positions, validated cache hits and chunk membership. Cache eviction, changing the polling interval or adjusting the concurrency limit does not repartition submitted requests. Changing chunk sizes affects new plans. Bypassing the response cache still permits job recovery.</p>
+<p>DocETL records each upload and job ID, restores results by <code>custom_id</code> and checkpoints each attempt. It retries transient failures, invalid output and unfinished expired rows in new batch jobs, up to two additional attempts by default. Set <code>max_request_retries: 0</code> to disable resubmission. HTTP 429 responses use bounded transport retries and honor <code>Retry-After</code>. Duplicate, foreign or corrupt results stop execution. Permanent or exhausted rows fail the map unless <code>skip_on_error</code> is set. Explicit remote cancellation preserves available successes and stops automatic submission.</p>
+<p>If the process loses a submission acknowledgement, <code>submission_pending</code> remains set in the attempt's <code>manifest.json</code>. Stop other runners and match <code>input_file_id</code> against the provider's jobs. Back up the manifest. For a confirmed match, record its <code>batch_id</code> and set <code>submission_pending</code> to false. Remove the <code>submission_pending</code> key entirely without a job ID only if the provider confirms it rejected the request. If uncertain, leave the plan stopped. Deleting the directory can cause duplicate work.</p>
+<h3 id="optional-live-compatibility-probe">Optional live compatibility probe</h3>
+<p>Set <code>DOCETL_BATCH_E2E=1</code>, <code>DOCETL_BATCH_API_BASE</code>, <code>DOCETL_BATCH_MODEL</code> and <code>DOCETL_BATCH_API_KEY</code> for a test deployment. Run <code>pytest tests/test_resilient_gateway.py -k test_live</code>. This sends real requests and may incur charges. The default suite uses a local HTTP server.</p>
+<h2 id="offline-batches-with-vllm">Offline batches with vLLM</h2>
+<p>The vLLM backend writes the same JSONL requests and invokes <code>vllm run-batch</code>
+as a subprocess. This is useful for an ephemeral GPU worker: start the worker,
+load the model once, process the dataset, write the results, and shut the
+worker down.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio"><input id="__tabbed_3_2" name="__tabbed_3" type="radio"><div class="tabbed-labels"><label for="__tabbed_3_1">YAML</label><label for="__tabbed_3_2">Python</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">classify_documents</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">map</span>
+<span class="w">  </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Qwen/Qwen3-8B</span>
+<span class="w">  </span><span class="nt">prompt</span><span class="p">:</span><span class="w"> </span><span class="s">"Classify</span><span class="nv"> </span><span class="s">this</span><span class="nv"> </span><span class="s">document:</span><span class="nv"> </span><span class="s">{{</span><span class="nv"> </span><span class="s">input.text</span><span class="nv"> </span><span class="s">}}"</span>
+<span class="w">  </span><span class="nt">output</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">schema</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">category</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
+<span class="w">  </span><span class="nt">execution</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">batch</span>
+<span class="w">    </span><span class="nt">backend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">vllm</span>
+<span class="w">    </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Qwen/Qwen3-8B</span>
+<span class="w">    </span><span class="nt">request_defaults</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">max_tokens</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">512</span>
+<span class="w">      </span><span class="nt">min_tokens</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="w">    </span><span class="nt">engine_args</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">tensor_parallel_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<span class="w">      </span><span class="nt">gpu_memory_utilization</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.9</span>
+<span class="w">      </span><span class="nt">max_model_len</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4096</span>
+<span class="w">      </span><span class="nt">max_num_seqs</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">256</span>
+<span class="w">      </span><span class="nt">enforce_eager</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="n">results</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">docetl</span><span class="o">.</span><span class="n">read_json</span><span class="p">(</span><span class="s2">"documents.json"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">map</span><span class="p">(</span>
+        <span class="n">prompt</span><span class="o">=</span><span class="s2">"Classify this document: {{ input.text }}"</span><span class="p">,</span>
+        <span class="n">output</span><span class="o">=</span><span class="p">{</span><span class="s2">"schema"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"category"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">}},</span>
+        <span class="n">model</span><span class="o">=</span><span class="s2">"Qwen/Qwen3-8B"</span><span class="p">,</span>
+        <span class="n">execution</span><span class="o">=</span><span class="p">{</span>
+            <span class="s2">"mode"</span><span class="p">:</span> <span class="s2">"batch"</span><span class="p">,</span>
+            <span class="s2">"backend"</span><span class="p">:</span> <span class="s2">"vllm"</span><span class="p">,</span>
+            <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"Qwen/Qwen3-8B"</span><span class="p">,</span>
+            <span class="s2">"request_defaults"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"max_tokens"</span><span class="p">:</span> <span class="mi">512</span><span class="p">,</span> <span class="s2">"min_tokens"</span><span class="p">:</span> <span class="mi">1</span><span class="p">},</span>
+            <span class="s2">"engine_args"</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">"tensor_parallel_size"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
+                <span class="s2">"gpu_memory_utilization"</span><span class="p">:</span> <span class="mf">0.9</span><span class="p">,</span>
+                <span class="s2">"max_model_len"</span><span class="p">:</span> <span class="mi">4096</span><span class="p">,</span>
+            <span class="p">},</span>
+        <span class="p">},</span>
+    <span class="p">)</span>
+    <span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+</div>
+<p><code>request_defaults</code> become fields in each request body. <code>engine_args</code> become
+vLLM CLI flags by converting underscores to hyphens; for example,
+<code>tensor_parallel_size</code> becomes <code>--tensor-parallel-size</code>. Use vLLM's own option
+names (<code>max_model_len</code>, not <code>max_model_length</code>). A false boolean is omitted,
+while a true boolean becomes a flag.</p>
+<p>An always-on vLLM or SGLang OpenAI-compatible server can already be used for
+ordinary DocETL calls through LiteLLM. That provides continuous batching inside
+the server, but it is not a durable offline job and does not start or stop GPU
+capacity. Use the vLLM backend above when the job lifecycle is the objective.</p>
+<h2 id="durability-and-ordering-for-other-compiled-jobs">Durability and ordering for other compiled jobs</h2>
+<p>DocETL writes batch artifacts under <code>.docetl/batches/&lt;job-hash&gt;/</code> by default:</p>
+<ul>
+<li><code>input.jsonl</code> contains the compiled requests.</li>
+<li><code>manifest.json</code> records a hosted provider batch ID.</li>
+<li><code>output.jsonl</code> and <code>errors.jsonl</code> contain downloaded results.</li>
+</ul>
+<p>After the provider job ID has been written to the manifest, rerunning the same
+operation resumes that job instead of submitting (and paying for) a duplicate.
+Completed outputs are reused locally, and if collection stops between
+downloading the provider's success and error files, the next run retrieves the
+same job and completes the checkpoint. The command-line runner currently waits
+synchronously after submitting a job, but because the job identity and inputs
+are durable, stopping the pipeline mid-wait is safe.</p>
+<p>Rerunning after a failure submits only what is missing. Rows that the provider
+rejected, and rows left unprocessed when a job failed, expired or was cancelled,
+go into a new job under <code>&lt;job-hash&gt;/retry/</code>. Rows that succeeded are not paid for
+twice.</p>
+<p>Provider output order is not trusted; DocETL joins responses to inputs by
+<code>custom_id</code> and restores input order.</p>
+<p>Identical runners that share the same POSIX <code>work_dir</code> are serialized with a
+per-job advisory file lock, including when they are separate processes. Use a
+filesystem with working advisory-lock semantics when several machines share
+the directory; an object-store mount is not automatically a distributed lock.
+Use <code>work_dir</code> to put these artifacts on persistent storage when the process
+or node filesystem is ephemeral.</p>
+<p>Outside resumable maps, one narrow window remains: if the process dies after a provider accepts a job
+but before the returned job ID reaches the manifest, a rerun cannot discover
+the unrecorded job and may submit another. Closing it would require provider
+idempotency support or an external job registry, so DocETL promises resume
+after manifest publication rather than exactly-once submission across two
+systems.</p>
+<h3 id="deadline-fallback">Deadline fallback</h3>
+<p>For a background job with a hard application deadline, a provider batch can
+fall back to the ordinary direct API:</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio"><input id="__tabbed_4_2" name="__tabbed_4" type="radio"><div class="tabbed-labels"><label for="__tabbed_4_1">YAML</label><label for="__tabbed_4_2">Python</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">classify_documents</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">map</span>
+<span class="w">  </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openai/gpt-6-luna</span>
+<span class="w">  </span><span class="nt">litellm_completion_kwargs</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">reasoning_effort</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">none</span>
+<span class="w">  </span><span class="nt">prompt</span><span class="p">:</span><span class="w"> </span><span class="s">"Classify</span><span class="nv"> </span><span class="s">this</span><span class="nv"> </span><span class="s">document:</span><span class="nv"> </span><span class="s">{{</span><span class="nv"> </span><span class="s">input.text</span><span class="nv"> </span><span class="s">}}"</span>
+<span class="w">  </span><span class="nt">output</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">schema</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">category</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
+<span class="w">  </span><span class="nt">execution</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">batch</span>
+<span class="w">    </span><span class="nt">backend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">litellm</span>
+<span class="w">    </span><span class="nt">provider</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openai</span>
+<span class="w">    </span><span class="nt">deadline_seconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5400</span>
+<span class="w">    </span><span class="nt">fallback</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">direct</span>
+<span class="w">      </span><span class="nt">concurrency</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">50</span>
+<span class="w">      </span><span class="nt">direct_kwargs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span><span class="w"> </span><span class="c1"># optional direct-provider client settings</span>
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="n">results</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">docetl</span><span class="o">.</span><span class="n">read_json</span><span class="p">(</span><span class="s2">"documents.json"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">map</span><span class="p">(</span>
+        <span class="n">prompt</span><span class="o">=</span><span class="s2">"Classify this document: {{ input.text }}"</span><span class="p">,</span>
+        <span class="n">output</span><span class="o">=</span><span class="p">{</span><span class="s2">"schema"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"category"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">}},</span>
+        <span class="n">model</span><span class="o">=</span><span class="s2">"openai/gpt-6-luna"</span><span class="p">,</span>
+        <span class="n">litellm_completion_kwargs</span><span class="o">=</span><span class="p">{</span><span class="s2">"reasoning_effort"</span><span class="p">:</span> <span class="s2">"none"</span><span class="p">},</span>
+        <span class="n">execution</span><span class="o">=</span><span class="p">{</span>
+            <span class="s2">"mode"</span><span class="p">:</span> <span class="s2">"batch"</span><span class="p">,</span>
+            <span class="s2">"backend"</span><span class="p">:</span> <span class="s2">"litellm"</span><span class="p">,</span>
+            <span class="s2">"provider"</span><span class="p">:</span> <span class="s2">"openai"</span><span class="p">,</span>
+            <span class="s2">"deadline_seconds"</span><span class="p">:</span> <span class="mi">5400</span><span class="p">,</span>
+            <span class="s2">"fallback"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"mode"</span><span class="p">:</span> <span class="s2">"direct"</span><span class="p">,</span> <span class="s2">"concurrency"</span><span class="p">:</span> <span class="mi">50</span><span class="p">},</span>
+        <span class="p">},</span>
+    <span class="p">)</span>
+    <span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+</div>
+<p>DocETL atomically records which side won — provider batch or direct — for the
+plan. Once the direct fallback wins, a late batch result is never published,
+and successful direct results are persisted and replayed on a rerun, so the
+fallback cannot produce duplicate outputs. Provider-side cancellation is not
+assumed to be reliable; correctness comes from the recorded winner, not from
+cancelling the job.</p>
+<h2 id="batches-and-dependent-operations">Batches and dependent operations</h2>
+<p>A compiled plan holds one set of independent requests. Anything that depends
+on a result — a local transform, a downstream operation — starts a new plan
+after the current one completes. A <code>map -&gt; filter -&gt; map</code> pipeline in batch
+mode therefore submits three provider jobs in sequence.</p>
+<p>Simple <code>reduce</code> is supported because grouping happens locally before any model
+call: the compiled plan holds one request per group.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="5:2"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio"><input id="__tabbed_5_2" name="__tabbed_5" type="radio"><div class="tabbed-labels"><label for="__tabbed_5_1">YAML</label><label for="__tabbed_5_2">Python</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">summarize_accounts</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">reduce</span>
+<span class="w">  </span><span class="nt">reduce_key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">account_id</span>
+<span class="w">  </span><span class="nt">prompt</span><span class="p">:</span><span class="w"> </span><span class="s">"Summarize</span><span class="nv"> </span><span class="s">these</span><span class="nv"> </span><span class="s">events</span><span class="nv"> </span><span class="s">for</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">account:</span><span class="nv"> </span><span class="s">{{</span><span class="nv"> </span><span class="s">inputs</span><span class="nv"> </span><span class="s">}}"</span>
+<span class="w">  </span><span class="nt">output</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">schema</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">summary</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">string</span>
+<span class="w">  </span><span class="nt">execution</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">batch</span>
+<span class="w">    </span><span class="nt">backend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">litellm</span>
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="n">summaries</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">docetl</span><span class="o">.</span><span class="n">read_json</span><span class="p">(</span><span class="s2">"events.json"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">reduce</span><span class="p">(</span>
+        <span class="n">reduce_key</span><span class="o">=</span><span class="s2">"account_id"</span><span class="p">,</span>
+        <span class="n">prompt</span><span class="o">=</span><span class="s2">"Summarize these events for the account: {{ inputs }}"</span><span class="p">,</span>
+        <span class="n">output</span><span class="o">=</span><span class="p">{</span><span class="s2">"schema"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"summary"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">}},</span>
+        <span class="n">model</span><span class="o">=</span><span class="s2">"openai/gpt-6-luna"</span><span class="p">,</span>
+        <span class="n">litellm_completion_kwargs</span><span class="o">=</span><span class="p">{</span><span class="s2">"reasoning_effort"</span><span class="p">:</span> <span class="s2">"none"</span><span class="p">},</span>
+        <span class="n">execution</span><span class="o">=</span><span class="p">{</span><span class="s2">"mode"</span><span class="p">:</span> <span class="s2">"batch"</span><span class="p">,</span> <span class="s2">"backend"</span><span class="p">:</span> <span class="s2">"litellm"</span><span class="p">},</span>
+    <span class="p">)</span>
+    <span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+</div>
+<h3 id="validation-retries">Validation retries</h3>
+<p><code>validate</code> works with deferred execution in <code>map</code>, <code>filter</code> and <code>reduce</code>. When
+the results arrive, DocETL checks each output against its schema and rules. All
+rejected rows go into one follow-up job, with the rejected answer and the rules
+added to each prompt. This repeats up to <code>num_retries_on_validate_failure</code> times
+(2 by default), so with a hosted provider each retry is another batch to wait for.
+<code>deadline_seconds</code>, when set, applies to each of these jobs separately.</p>
+<p>A row that is still invalid fails the operation, or is dropped with
+<code>skip_on_error: true</code>. Valid rows stay cached, invalid answers never do, and a
+rerun asks for the invalid rows afresh.</p>
+<h3 id="fold-and-merge">Fold and merge</h3>
+<p>Fold/merge reduce is rejected because each fold round depends on the previous
+round's output. Supporting it means compiling one plan per round, which the
+executor contract already allows a future pass to do.</p>
+<h2 id="current-compatibility">Current compatibility</h2>
+<p>Compiled execution currently covers independent <code>map</code> calls, the non-cascade
+<code>filter</code> path, and single-round <code>reduce</code> groups. It supports DocETL's
+tool-call and structured-output modes, caching, retrieval context,
+observability, validation retries, and <code>skip_on_error</code>.</p>
+<p>Features that create dependent follow-up calls are rejected at validation
+rather than silently changing semantics: agents, gleaning, calibration, cascades, decision-model filters, and fold/merge reduce.
+<code>batch_prompt</code> and PDF inputs are also not yet combined with deferred execution, and a filter <code>limit</code> is
+rejected because DocETL cannot know which rows pass until the full batch has
+run.</p>
+<p>Compiled requests go to the operation's own <code>api_base</code>, or to
+<code>default_lm_api_base</code> when that is set; <code>provider_kwargs</code> overrides both for a
+provider batch. <code>fallback_models</code> are not used by compiled execution.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden="">
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer">
+        
+          
+          <a href="../../retrievers/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Retrievers">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Retrievers
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../interactive-progress/" class="md-footer__link md-footer__link--next" aria-label="Next: Interactive Progress View">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Interactive Progress View
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"></path></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.instant.prefetch", "navigation.tracking", "navigation.expand", "navigation.path", "navigation.prune", "navigation.indexes", "navigation.top", "navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "toc.follow", "navigation.footer", "content.code.copy", "content.code.annotate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": true, "draggable": true, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>
