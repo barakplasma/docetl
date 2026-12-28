@@ -1,5 +1,5 @@
 # Build stage for Python dependencies
-FROM python:3.11-slim AS python-builder
+FROM python:3.13-slim AS python-builder
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 ENV DOCETL_HOME_DIR="/docetl-data"
@@ -7,7 +7,7 @@ ENV DOCETL_HOME_DIR="/docetl-data"
 WORKDIR /app
 
 # Install third-party runtime dependencies + extras first so source edits reuse
-# this layer. Use CPU-only PyTorch wheels by default (python:3.11-slim has no
+# this layer. Use CPU-only PyTorch wheels by default (python:3.13-slim has no
 # CUDA runtime), avoiding ~3.7 GB of NVIDIA CUDA 12 wheels (~7 GB unpacked).
 # Pass --build-arg TORCH_INDEX_URL="" to install CUDA PyTorch from uv.lock.
 ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/cpu
@@ -43,7 +43,7 @@ COPY website/ ./
 RUN npm run build
 
 # Final runtime stage
-FROM python:3.11-slim AS runtime
+FROM python:3.13-slim AS runtime
 
 # Install Node.js
 RUN apt-get update && apt-get install -y \
