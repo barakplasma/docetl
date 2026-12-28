@@ -58,7 +58,7 @@ class PromptGenerator:
         truncated_output = truncate_sample_data(
             output_data[0],
             available_tokens,
-            output_keys_not_in_input + variables_in_prompt,
+            [output_keys_not_in_input + variables_in_prompt],
             self.llm_client.rewrite_agent_model,
         )
 
@@ -376,10 +376,6 @@ class PromptGenerator:
             base_prompt,
             system_prompt,
             parameters,
-            op_config,
-            is_metadata=False,
-            config=self.config,
-            max_threads=self.max_threads,
             console=self.console,
             inclusion_strings=["inputs"],
         )
@@ -441,10 +437,6 @@ class PromptGenerator:
             associative_prompt,
             system_prompt_associative,
             parameters_order_matters,
-            op_config,
-            is_metadata=False,
-            config=self.config,
-            max_threads=self.max_threads,
             console=self.console,
         )
 
@@ -621,10 +613,6 @@ class PromptGenerator:
             prompt,
             system_prompt,
             parameters,
-            op_config,
-            is_metadata=True,
-            config=self.config,
-            max_threads=self.max_threads,
             console=self.console,
             inclusion_strings=["input"],
         )
@@ -687,10 +675,6 @@ class PromptGenerator:
             prompt,
             system_prompt,
             parameters,
-            op_config,
-            is_metadata=True,
-            config=self.config,
-            max_threads=self.max_threads,
             console=self.console,
             inclusion_strings=["input"],
         )

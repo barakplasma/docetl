@@ -17,9 +17,11 @@ precision, recall guarantees via BARGAIN).
 import hashlib
 import json
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, Callable, Optional
+from typing import TYPE_CHECKING, Any, Optional
+from collections.abc import Callable
 
 from pydantic import BaseModel, Field, model_validator
+from rich.console import Console
 
 from docetl.operations.utils.api import (
     DEFAULT_DECISION_NOUL_INSTRUCTIONS,
@@ -423,9 +425,14 @@ class CascadeMixin:
     ``self.runner`` (with ``.api``), and ``self.console``.
     """
 
+    config: dict[str, Any]
+    runner: Any
+    console: Console
+    max_threads: int
+
     def _oracle_model_name(self) -> str:
         """The oracle model name, checking comparison_model (resolve/equijoin) first."""
-        return cascade_oracle_model(self.config, getattr(self, "default_model", "?"))
+        return cascade_oracle_model(self.config, getattr(self, "default_model")) or "?"
 
     def _cascade_cfg(self) -> dict[str, Any]:
         """The cascade block as a plain dict (it may arrive as a dict or a

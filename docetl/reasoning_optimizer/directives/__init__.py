@@ -1,12 +1,11 @@
-from typing import Dict, List
 from .base import (
-    Directive, 
-    DirectiveTestCase, 
-    TestResult, 
+    Directive,
+    DirectiveTestCase,
+    TestResult,
     MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS,
     DEFAULT_MODEL,
     DEFAULT_MAX_TPM,
-    DEFAULT_OUTPUT_DIR
+    DEFAULT_OUTPUT_DIR,
 )
 from .chaining import ChainingDirective
 from .gleaning import GleaningDirective
@@ -36,7 +35,7 @@ from .map_resolve_to_map_with_categories import MapResolveToMapWithCategoriesDir
 # Registry of all available directives
 ALL_DIRECTIVES = [
     ChainingDirective(),
-    GleaningDirective(), 
+    GleaningDirective(),
     ReduceGleaningDirective(),
     ReduceChainingDirective(),
     ChangeModelCostDirective(),
@@ -81,7 +80,7 @@ DIRECTIVE_GROUPS = {
     "chunking": [
         DocumentChunkingDirective(),
         DocumentChunkingTopKDirective(),
-    ]
+    ],
 }
 
 MULTI_INSTANCE_DIRECTIVES = [
@@ -91,15 +90,16 @@ MULTI_INSTANCE_DIRECTIVES = [
     TakeHeadTailDirective(),
     CascadeFilteringDirective(),
     ClarifyInstructionsDirective(),
-]   
+]
 
 # Create a mapping from directive names to directive instances
 DIRECTIVE_REGISTRY = {directive.name: directive for directive in ALL_DIRECTIVES}
 
+
 def get_all_directive_strings() -> str:
     """
     Generate string descriptions for all available directives for use in prompts.
-    
+
     Returns:
         str: Formatted string containing all directive descriptions
     """
@@ -107,22 +107,24 @@ def get_all_directive_strings() -> str:
 
 
 def get_all_cost_directive_strings() -> str:
-    return "\n".join([directive.to_string_for_plan() for directive in ALL_COST_DIRECTIVES])
+    return "\n".join(
+        [directive.to_string_for_plan() for directive in ALL_COST_DIRECTIVES]
+    )
 
 
 def instantiate_directive(
     directive_name: str,
-    operators: List[Dict],
-    target_ops: List[str], 
+    operators: list[dict],
+    target_ops: list[str],
     agent_llm: str,
     message_history: list,
-    global_default_model: str = None,
-    dataset: str = None,
-    **kwargs
+    global_default_model: str | None = None,
+    dataset: str | None = None,
+    **kwargs,
 ):
     """
     Centralized method to instantiate any directive by name.
-    
+
     Args:
         directive_name: Name of the directive to instantiate
         operators: List of pipeline operators
@@ -130,38 +132,41 @@ def instantiate_directive(
         agent_llm: LLM model to use
         message_history: Conversation history
         **kwargs: Additional arguments to pass to directive
-    
+
     Returns:
         Tuple of (new_ops_list, updated_message_history)
-        
+
     Raises:
         ValueError: If directive_name is not recognized
     """
     if message_history is None:
         message_history = []
-        
+
     if directive_name not in DIRECTIVE_REGISTRY:
         available = list(DIRECTIVE_REGISTRY.keys())
-        raise ValueError(f"Unknown directive '{directive_name}'. Available: {available}")
-    
+        raise ValueError(
+            f"Unknown directive '{directive_name}'. Available: {available}"
+        )
+
     directive = DIRECTIVE_REGISTRY[directive_name]
     return directive.instantiate(
         operators=operators,
         target_ops=target_ops,
         agent_llm=agent_llm,
         message_history=message_history,
-        global_default_model = global_default_model,
+        global_default_model=global_default_model,
         dataset=dataset,
-        **kwargs
+        **kwargs,
     )
+
 
 __all__ = [
     "Directive",
-    "DirectiveTestCase", 
+    "DirectiveTestCase",
     "TestResult",
     "MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS",
     "DEFAULT_MODEL",
-    "DEFAULT_MAX_TPM", 
+    "DEFAULT_MAX_TPM",
     "DEFAULT_OUTPUT_DIR",
     "ChainingDirective",
     "GleaningDirective",
@@ -188,5 +193,5 @@ __all__ = [
     "ALL_DIRECTIVES",
     "DIRECTIVE_REGISTRY",
     "get_all_directive_strings",
-    "instantiate_directive"
+    "instantiate_directive",
 ]

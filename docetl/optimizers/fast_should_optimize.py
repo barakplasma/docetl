@@ -276,7 +276,7 @@ Consider the quality, completeness, and consistency of the outputs when making y
         system_prompt, user_prompt = self.build_analysis_prompt(op_config, samples)
 
         # Make LLM call with structured output
-        response = completion(
+        response: Any = completion(
             model=self.optimizer_model,
             messages=[
                 {"role": "system", "content": system_prompt},

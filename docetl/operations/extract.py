@@ -119,9 +119,7 @@ class ExtractOperation(BaseOperation):
             status=self.status,
         )
 
-    def _wrap_text(
-        self, text: str, line_width: int = 80
-    ) -> tuple[list[str], set[int]]:
+    def _wrap_text(self, text: str, line_width: int = 80) -> tuple[list[str], set[int]]:
         """
         Wraps text into lines of at most the specified width.
 
@@ -204,7 +202,7 @@ class ExtractOperation(BaseOperation):
             doc_key (str): The key of the document text to process.
 
         Returns:
-            tuple[list[dict[str, Any]], float]: A tuple containing the extraction results and the cost.
+            tuple[list[str], float, str]: A tuple containing the extraction results, cost, and retrieval context.
         """
         # Get the text content from the document
         try:
@@ -216,7 +214,7 @@ class ExtractOperation(BaseOperation):
                 self.console.log(
                     f"[yellow]Warning: Key '{doc_key}' not found or not a string in document. Skipping.[/yellow]"
                 )
-                return [], 0.0
+                return [], 0.0, ""
             else:
                 raise ValueError(
                     f"Key '{doc_key}' not found or not a string in document"

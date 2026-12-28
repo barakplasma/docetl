@@ -317,7 +317,7 @@ def extract_comparison_field_reads(
 def completion_cost(response: ModelResponse) -> float:
     try:
         return (
-            response._completion_cost
+            getattr(response, "_completion_cost")
             if hasattr(response, "_completion_cost")
             else lcc(response)
         )

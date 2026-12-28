@@ -436,12 +436,16 @@ class FastDecomposer:
 
         # Create a minimal config for running these ops
         # Write sample data to a temp file
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as f:
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".json", delete=False, encoding="utf-8"
+        ) as f:
             json.dump(sample_data, f)
             temp_input_path = f.name
 
         # Create a temp output file (required by DSLRunner validation)
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as f:
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".json", delete=False, encoding="utf-8"
+        ) as f:
             temp_output_path = f.name
 
         try:
@@ -554,7 +558,7 @@ Be objective and focus on the actual output quality, not the approach used."""
 Which variant produces better outputs? Consider completeness, accuracy, consistency, and quality.
 Respond with your analysis and final choice."""
 
-        response = completion(
+        response: Any = completion(
             model=self.optimizer_model,
             messages=[
                 {"role": "system", "content": system_prompt},
@@ -615,7 +619,7 @@ Respond with your analysis and final choice."""
         self,
         step_name: str,
         op_name: str,
-    ) -> tuple[list[dict[str, Any]], str, int, float]:
+    ) -> dict[str, Any]:
         """
         Decompose an operation using fast directive-based approach.
 
@@ -897,7 +901,7 @@ Respond with your analysis and final choice."""
                                     )
 
                     # Pick candidate with most wins
-                    best_name = max(win_counts, key=win_counts.get)
+                    best_name = max(win_counts, key=lambda name: win_counts[name])
                     winner = next(
                         c for c in winner_candidates if c["name"] == best_name
                     )

@@ -1,6 +1,6 @@
+from typing import Any
 import json
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from litellm import completion
 from pydantic import BaseModel, Field
@@ -22,7 +22,7 @@ class ReduceGleaningDirective(Directive):
         default="When reduce operations process complex documents that require comprehensive analysis and synthesis (e.g., research paper analysis, customer feedback consolidation, legal document review, literature synthesis) where outputs must be validated for completeness, accuracy, and proper coverage of all input materials."
     )
 
-    instantiate_schema_type: Type[BaseModel] = Field(default=GleaningInstantiateSchema)
+    instantiate_schema_type: type[BaseModel] = Field(default=GleaningInstantiateSchema)
 
     example: str = Field(
         default="""
@@ -67,7 +67,7 @@ class ReduceGleaningDirective(Directive):
         """,
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="customer_feedback_analysis",
@@ -197,7 +197,7 @@ class ReduceGleaningDirective(Directive):
     def __hash__(self):
         return hash("ReduceGleaningDirective")
 
-    def to_string_for_instantiate(self, original_op: Dict) -> str:
+    def to_string_for_instantiate(self, original_op: dict) -> str:
         """
         Generate a prompt for an agent to instantiate this directive.
 
@@ -229,7 +229,7 @@ class ReduceGleaningDirective(Directive):
 
     def llm_instantiate(
         self,
-        original_op: Dict,
+        original_op: dict,
         agent_llm: str,
         message_history: list | None = None,
     ):
@@ -258,7 +258,7 @@ class ReduceGleaningDirective(Directive):
 
         last_error = None
         for _ in range(MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS):
-            resp = completion(
+            resp: Any = completion(
                 model=agent_llm,
                 messages=message_history,
                 response_format=GleaningInstantiateSchema,
@@ -282,11 +282,11 @@ class ReduceGleaningDirective(Directive):
 
     def apply(
         self,
-        global_default_model: str,
-        ops_list: List[Dict],
+        global_default_model: str | None,
+        ops_list: list[dict],
         target_op: str,
         rewrite: GleaningInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         Apply the directive to the pipeline config by adding gleaning configuration to the target reduce operator.
         """
@@ -310,11 +310,11 @@ class ReduceGleaningDirective(Directive):
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
-        global_default_model: str = None,
+        global_default_model: str | None = None,
         **kwargs,
     ):
         """

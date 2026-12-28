@@ -1,6 +1,5 @@
 import json
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from pydantic import BaseModel, Field
 
@@ -24,7 +23,7 @@ class ClarifyInstructionsDirective(Directive):
         default="When a single operation has a vague or ambiguous prompt that could benefit from more specific instructions based on actual data patterns. Particularly useful when you have multiple samples of input data and want to create a prompt for one specific operation that handles the patterns and edge cases present in your dataset"
     )
 
-    instantiate_schema_type: Type[BaseModel] = Field(
+    instantiate_schema_type: type[BaseModel] = Field(
         default=ClarifyInstructionsInstantiateSchema
     )
 
@@ -49,7 +48,7 @@ class ClarifyInstructionsDirective(Directive):
         """
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="single_target_clarification",
@@ -89,7 +88,7 @@ class ClarifyInstructionsDirective(Directive):
         return hash("ClarifyInstructionsDirective")
 
     def to_string_for_instantiate(
-        self, target_ops_configs: List[Dict], pipeline_code: Dict = None
+        self, target_ops_configs: list[dict], pipeline_code: dict | None = None
     ) -> str:
         """
         Generate a prompt that asks the agent to analyze sample data and create an improved prompt.
@@ -143,11 +142,11 @@ The target operation '{op['name']}' fits into this broader pipeline. Consider:
 
     def llm_instantiate(
         self,
-        target_ops_configs: List[Dict],
+        target_ops_configs: list[dict],
         input_file_path: str,
         agent_llm: str,
         message_history: list | None = None,
-        pipeline_code: Dict = None,
+        pipeline_code: dict | None = None,
     ):
         """
         Use agentic approach to analyze sample data and generate improved prompt.
@@ -217,11 +216,11 @@ The target operation '{op['name']}' fits into this broader pipeline. Consider:
 
     def apply(
         self,
-        global_default_model: str,
-        ops_list: List[Dict],
-        target_ops: List[str],
+        global_default_model: str | None,
+        ops_list: list[dict],
+        target_ops: list[str],
         rewrite: ClarifyInstructionsInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         Apply the directive by replacing the target operation's prompt with the clarified version.
         """
@@ -238,11 +237,11 @@ The target operation '{op['name']}' fits into this broader pipeline. Consider:
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
-        global_default_model: str = None,
+        global_default_model: str | None = None,
         **kwargs,
     ):
         """

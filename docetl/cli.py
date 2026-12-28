@@ -235,7 +235,7 @@ def install_skill(
 
         # For Python 3.9+, use files()
         try:
-            package_dir = Path(pkg_resources.files("docetl"))
+            package_dir = Path(str(pkg_resources.files("docetl")))
             for potential_source in (
                 package_dir / "skills" / "docetl",  # installed wheel
                 package_dir.parent / ".claude" / "skills" / "docetl",  # sdist/dev

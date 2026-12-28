@@ -20,7 +20,7 @@ from rich.panel import Panel
 
 from docetl.agents import get_agent_tool_names
 from docetl.console import get_console
-from docetl.containers import build_operation_graph
+from docetl.containers import OpContainer, build_operation_graph
 from docetl.dataset import DataLoader, create_parsing_tool_map
 from docetl.display import format_execution_summary, format_query_plan
 from docetl.operations import get_operation
@@ -114,6 +114,10 @@ def save_output(data: list[dict], path: str, console) -> None:
 
 
 class DSLRunner:
+    # Set by build_operation_graph
+    op_container_map: dict[str, OpContainer]
+    last_op_container: OpContainer | None
+    _op_map: dict[str, dict[str, Any]]
 
     @classmethod
     def from_yaml(cls, yaml_file: str, **kwargs):
@@ -340,7 +344,11 @@ class DSLRunner:
         return self._checkpoints
 
     def reset_env(self):
-        os.environ = self._original_env
+        # Edit in place: a plain dict in os.environ no longer reaches getenv()
+        # or child processes.
+        for name in os.environ.keys() - self._original_env.keys():
+            os.environ.pop(name, None)
+        os.environ.update(self._original_env)
 
     def blocking_acquire(self, key: str, weight: int, wait_time=0.5):
         while True:
@@ -348,13 +356,13 @@ class DSLRunner:
                 self.rate_limiter.try_acquire(key, weight=weight)
                 return
             except LimiterDelayException as e:
-                time_to_wait = e.meta_info["actual_delay"] / 1000
+                time_to_wait = float(e.meta_info["actual_delay"]) / 1000
                 self.console.log(
                     f"Rate limits met for {key}; sleeping for {max(time_to_wait, wait_time):.2f} seconds"
                 )
                 time.sleep(max(time_to_wait, wait_time))
             except BucketFullException as e:
-                time_to_wait = e.meta_info["remaining_time"]
+                time_to_wait = float(e.meta_info["remaining_time"])
                 self.console.log(
                     f"Rate limits met for {key}; sleeping for {max(time_to_wait, wait_time):.2f} seconds"
                 )
@@ -638,7 +646,7 @@ class DSLRunner:
 
     def should_optimize(
         self, step_name: str, op_name: str, **kwargs
-    ) -> tuple[str, float, list[dict[str, Any]], list[dict[str, Any]]]:
+    ) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]], float]:
         self.load()
         builder = Optimizer(self, **self._prepare_optimizer_kwargs(**kwargs))
         self.optimizer = builder
@@ -709,30 +717,31 @@ class DSLRunner:
     def _run_operation(
         self,
         op_config: dict[str, Any],
-        input_data: list[dict[str, Any]] | dict[str, Any],
+        input_data: Any,  # rows, or both sides of an equijoin
         return_instance: bool = False,
         is_build: bool = False,
-        operation_instance: "BaseOperation | None" = None,
-    ) -> list[dict[str, Any]] | tuple[list[dict[str, Any]], BaseOperation]:
+        operation_instance: Any = None,  # execute() differs between operations
+    ) -> Any:  # rows, or (rows, instance) with return_instance
         if operation_instance is None:
-            operation_instance = self._make_operation(op_config)
+            instance: Any = self._make_operation(op_config)
         else:
             # Keep the instance's status pointer in sync with the runner's
             # current spinner (set after instantiation in _execute_and_track).
-            operation_instance.status = self.status
+            instance = operation_instance
+            instance.status = self.status
         if op_config["type"] == "equijoin":
-            output_data, cost = operation_instance.execute(
+            output_data, cost = instance.execute(
                 input_data["left_data"], input_data["right_data"]
             )
         elif op_config["type"] == "filter":
-            output_data, cost = operation_instance.execute(input_data, is_build)
+            output_data, cost = instance.execute(input_data, is_build)
         else:
-            output_data, cost = operation_instance.execute(input_data)
+            output_data, cost = instance.execute(input_data)
 
         self.total_cost += cost
 
         if return_instance:
-            return output_data, operation_instance
+            return output_data, instance
         else:
             return output_data
 

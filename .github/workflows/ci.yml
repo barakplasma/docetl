@@ -50,9 +50,9 @@ jobs:
           uv run --no-sync ruff check docetl server
           uv run --no-sync ruff check --preview --select PLW1514 docetl server
 
-      - name: Run mypy baseline check
+      - name: Type check (ty)
         if: matrix.python-version == '3.12'
-        run: uv run --no-sync python scripts/check_mypy.py
+        run: uv run --no-sync ty check
 
       - name: Run credential-independent tests
         run: |
@@ -71,7 +71,7 @@ jobs:
             tests/test_operation_registry.py
             tests/test_immutability.py
             tests/test_map_calibration_config.py
-            tests/test_mypy_check.py
+            tests/test_type_exposed_bugs.py
             tests/test_batch_execution.py
             tests/test_batch_protocol.py
             tests/test_batch_recovery.py

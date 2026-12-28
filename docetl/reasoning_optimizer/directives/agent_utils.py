@@ -1,6 +1,7 @@
 import json
 import os
-from typing import Callable, Dict, List, Literal, Optional
+from typing import Any, Literal, Optional
+from collections.abc import Callable
 
 from litellm import completion, model_cost
 from pydantic import BaseModel, Field
@@ -30,7 +31,7 @@ class ReadNextDocTool:
 
     def __init__(
         self,
-        input_data: List[Dict],
+        input_data: list[dict],
         context_window: int = 32000,
         docs_per_iteration: int = 3,
     ):
@@ -40,7 +41,7 @@ class ReadNextDocTool:
         self.total_docs = len(input_data)
         self.docs_per_iteration = docs_per_iteration
 
-    def read_next_doc(self) -> Optional[Dict]:
+    def read_next_doc(self) -> Optional[dict]:
         """Read the next document from the input data."""
         if self.current_index >= len(self.input_data):
             return None
@@ -49,7 +50,7 @@ class ReadNextDocTool:
         self.current_index += 1
         return doc
 
-    def read_next_docs(self, count: int = None) -> List[Dict]:
+    def read_next_docs(self, count: int | None = None) -> list[dict]:
         """Read the next N documents from the input data."""
         if count is None:
             count = self.docs_per_iteration
@@ -79,7 +80,7 @@ def estimate_token_count(text: str, model: str = "gpt-4.1-mini") -> int:
     return count_tokens(text, model)
 
 
-def truncate_message_content(messages: List[Dict], max_tokens: int) -> List[Dict]:
+def truncate_message_content(messages: list[dict], max_tokens: int) -> list[dict]:
     """
     Truncate message content to fit within token limits.
     Preserves system message and latest user message, truncates middle content.
@@ -144,7 +145,7 @@ class AgenticDirectiveRunner:
 
     def __init__(
         self,
-        input_data: List[Dict],
+        input_data: list[dict],
         agent_llm: str = "gpt-4.1-mini",
         validation_func: Optional[Callable] = None,
         enable_operator_docs: bool = False,
@@ -214,7 +215,7 @@ class AgenticDirectiveRunner:
                     return f"Error reading documentation for {operator_name}: {str(e)}"
             return f"Documentation not found for operator: {operator_name}"
 
-    def _truncate_doc_to_tokens(self, doc: Dict, max_tokens: int) -> str:
+    def _truncate_doc_to_tokens(self, doc: dict, max_tokens: int) -> str:
         """
         Truncate document content to fit within the specified token limit.
 
@@ -240,7 +241,10 @@ class AgenticDirectiveRunner:
         return truncated + "... [truncated]"
 
     def run_agentic_loop(
-        self, system_prompt: str, initial_user_message: str, response_schema: BaseModel
+        self,
+        system_prompt: str,
+        initial_user_message: str,
+        response_schema: type[BaseModel],
     ):
         """
         Run an agentic loop where the agent analyzes input data for directive instantiation.
@@ -320,7 +324,7 @@ Focus on quality over quantity - a few diverse, informative examples are better 
             )
 
             # Get structured agent decision
-            response = completion(
+            response: Any = completion(
                 model=self.agent_llm,
                 messages=self.message_history,
                 response_format=AgentDecision,
@@ -407,7 +411,7 @@ Provide your response as a JSON object matching this schema: {response_schema.mo
         error_message = ""
 
         for attempt in range(MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS):
-            schema_response = completion(
+            schema_response: Any = completion(
                 model=self.agent_llm,
                 messages=self.message_history,
                 response_format=response_schema,

@@ -16,9 +16,7 @@ class Evaluator:
         self,
         llm_client: LLMClient,
         console: Console,
-        run_operation: Callable[
-            [dict[str, Any], list[dict[str, Any]]], list[dict[str, Any]]
-        ],
+        run_operation: Callable[..., list[dict[str, Any]]],
         timeout: int = 60,
         num_plans_to_evaluate_in_parallel: int = 10,
         is_filter: bool = False,
@@ -290,7 +288,7 @@ class Evaluator:
                     for output in output_data
                     if output["_map_opt_id"] == input_item["_map_opt_id"]
                 ),
-                "N/A",
+                {},
             )
             for input_item in input_sample
         ]
@@ -408,7 +406,7 @@ class Evaluator:
         output_data: list[dict[str, Any]],
         element_idx: int,
         validator_prompt: str,
-    ) -> str:
+    ) -> dict[str, Any]:
         """
         Assess the quality of a single output element against its corresponding input.
 
@@ -424,7 +422,7 @@ class Evaluator:
             validator_prompt (str): The prompt used to guide the quality assessment.
 
         Returns:
-            str: A JSON string containing the quality assessment, including a quality
+            dict[str, Any]: The quality assessment, including a quality
                  category and a reason for the assessment.
 
         The quality assessment is categorized into four levels:

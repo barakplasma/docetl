@@ -1,6 +1,6 @@
+from typing import Any
 import json
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from litellm import completion
 from pydantic import BaseModel, Field
@@ -24,7 +24,7 @@ class MapResolveToMapWithCategoriesDirective(Directive):
     when_to_use: str = Field(
         default="When a Map operation produces outputs that are then resolved/deduplicated, and the set of valid output categories can be enumerated upfront. This is more efficient than Resolve when the category space is small and well-defined (e.g., standardizing company types, product categories, sentiment labels). The target must be a Map operation followed by a Resolve operation."
     )
-    instantiate_schema_type: Type[BaseModel] = (
+    instantiate_schema_type: type[BaseModel] = (
         MapResolveToMapWithCategoriesInstantiateSchema
     )
 
@@ -76,7 +76,7 @@ class MapResolveToMapWithCategoriesDirective(Directive):
         ),
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="sentiment_categorization",
@@ -110,7 +110,7 @@ class MapResolveToMapWithCategoriesDirective(Directive):
         return hash("MapResolveToMapWithCategoriesDirective")
 
     def to_string_for_instantiate(
-        self, map_op: Dict, resolve_op: Dict, sample_data: List[Dict] = None
+        self, map_op: dict, resolve_op: dict, sample_data: list[dict] | None = None
     ) -> str:
         """
         Generate a prompt for an agent to instantiate this directive.
@@ -162,11 +162,11 @@ class MapResolveToMapWithCategoriesDirective(Directive):
 
     def llm_instantiate(
         self,
-        map_op: Dict,
-        resolve_op: Dict,
+        map_op: dict,
+        resolve_op: dict,
         agent_llm: str,
         message_history: list | None = None,
-        sample_data: List[Dict] = None,
+        sample_data: list[dict] | None = None,
     ):
         """
         Use LLM to instantiate this directive.
@@ -201,7 +201,7 @@ class MapResolveToMapWithCategoriesDirective(Directive):
 
         for _ in range(MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS):
 
-            resp = completion(
+            resp: Any = completion(
                 model=agent_llm,
                 messages=message_history,
                 response_format=MapResolveToMapWithCategoriesInstantiateSchema,
@@ -228,11 +228,11 @@ class MapResolveToMapWithCategoriesDirective(Directive):
     def apply(
         self,
         global_default_model,
-        ops_list: List[Dict],
+        ops_list: list[dict],
         map_op_name: str,
         resolve_op_name: str,
         rewrite: MapResolveToMapWithCategoriesInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         Apply the directive to the pipeline config.
         """
@@ -250,7 +250,7 @@ class MapResolveToMapWithCategoriesDirective(Directive):
             elif op["name"] == resolve_op_name:
                 resolve_pos = i
 
-        if map_pos is None or resolve_pos is None:
+        if map_op is None or map_pos is None or resolve_pos is None:
             raise ValueError(
                 f"Could not find map '{map_op_name}' and resolve '{resolve_op_name}' operations"
             )
@@ -287,13 +287,13 @@ class MapResolveToMapWithCategoriesDirective(Directive):
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
         optimize_goal="acc",
-        global_default_model: str = None,
-        dataset: str = None,
+        global_default_model: str | None = None,
+        dataset: str | None = None,
         **kwargs,
     ):
         """

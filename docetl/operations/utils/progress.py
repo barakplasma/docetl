@@ -1,5 +1,5 @@
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator, Sized
 from concurrent.futures import as_completed
 
 from rich.console import Console
@@ -33,10 +33,7 @@ class RichLoopBar:
             return total
         if isinstance(iterable, range):
             return len(iterable)
-        try:
-            return len(iterable)
-        except TypeError:
-            return None
+        return len(iterable) if isinstance(iterable, Sized) else None
 
     def _active_tracker(self):
         from docetl.progress.tracker import active_tracker
@@ -65,14 +62,15 @@ class RichLoopBar:
             return tqdm(iterable, **kwargs)
         return tqdm(**kwargs)
 
-    def __iter__(self) -> Iterable:
+    def __iter__(self) -> Iterator:
         tracker = self._active_tracker()
         if tracker is not None:
             # Interactive TUI run: it draws its own progress, so skip tqdm
             # entirely (tqdm's terminal/lock setup conflicts with Textual).
             tracker.set_phase(self.total)
             self.tqdm = None
-            yield from self.iterable
+            if self.iterable is not None:
+                yield from self.iterable
             return
         self.tqdm = self._make_tqdm(self.iterable)
         for item in self.tqdm:

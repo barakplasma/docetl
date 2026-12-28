@@ -574,7 +574,7 @@ Reference anchors:"""
 
         def _process_map_item(
             item: dict, initial_result: dict | None = None
-        ) -> tuple[dict | None, float]:
+        ) -> tuple[list[dict] | None, float]:
 
             # Build retrieval context (if configured)
             retrieval_context = self._maybe_build_retrieval_context({"input": item})
@@ -587,7 +587,7 @@ Reference anchors:"""
                 and "retrieval_context" not in operation_config["prompt"]
                 else rendered
             )
-            messages = [{"role": "user", "content": prompt}]
+            messages: list[dict[str, Any]] = [{"role": "user", "content": prompt}]
             if operation_config.get("pdf_url_key", None):
                 # Append the pdf to the prompt
                 try:
@@ -1024,7 +1024,7 @@ class ParallelMapOperation(BaseOperation):
 
         def process_prompt(item, prompt_config):
             prompt = strict_render(prompt_config["prompt"], {"input": item})
-            messages = [{"role": "user", "content": prompt}]
+            messages: list[dict[str, Any]] = [{"role": "user", "content": prompt}]
             if self.config.get("pdf_url_key", None):
                 try:
                     pdf_url = lookup_field(item, self.config["pdf_url_key"])

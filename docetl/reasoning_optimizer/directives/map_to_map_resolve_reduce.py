@@ -1,6 +1,6 @@
+from typing import Any
 import json
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from litellm import completion
 from pydantic import BaseModel, Field
@@ -23,7 +23,7 @@ class MapToMapResolveReduceDirective(Directive):
     when_to_use: str = Field(
         default="When a Map operation produces outputs that may contain duplicates, variations, or near-duplicates (e.g., different spellings of names, similar categories), and these should be normalized before the Reduce aggregation step. The target must be a Map operation followed by a Reduce operation."
     )
-    instantiate_schema_type: Type[BaseModel] = MapToMapResolveReduceInstantiateSchema
+    instantiate_schema_type: type[BaseModel] = MapToMapResolveReduceInstantiateSchema
 
     example: str = Field(
         default=(
@@ -73,7 +73,7 @@ class MapToMapResolveReduceDirective(Directive):
         ),
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="company_name_normalization",
@@ -106,7 +106,7 @@ class MapToMapResolveReduceDirective(Directive):
     def __hash__(self):
         return hash("MapToMapResolveReduceDirective")
 
-    def to_string_for_instantiate(self, map_op: Dict, reduce_op: Dict) -> str:
+    def to_string_for_instantiate(self, map_op: dict, reduce_op: dict) -> str:
         """
         Generate a prompt for an agent to instantiate this directive.
 
@@ -148,7 +148,11 @@ class MapToMapResolveReduceDirective(Directive):
         )
 
     def llm_instantiate(
-        self, map_op: Dict, reduce_op: Dict, agent_llm: str, message_history: list | None = None
+        self,
+        map_op: dict,
+        reduce_op: dict,
+        agent_llm: str,
+        message_history: list | None = None,
     ):
         """
         Use LLM to instantiate this directive.
@@ -180,7 +184,7 @@ class MapToMapResolveReduceDirective(Directive):
 
         for _ in range(MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS):
 
-            resp = completion(
+            resp: Any = completion(
                 model=agent_llm,
                 messages=message_history,
                 response_format=MapToMapResolveReduceInstantiateSchema,
@@ -207,11 +211,11 @@ class MapToMapResolveReduceDirective(Directive):
     def apply(
         self,
         global_default_model,
-        ops_list: List[Dict],
+        ops_list: list[dict],
         map_op_name: str,
         reduce_op_name: str,
         rewrite: MapToMapResolveReduceInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         Apply the directive to the pipeline config.
         """
@@ -229,7 +233,7 @@ class MapToMapResolveReduceDirective(Directive):
             elif op["name"] == reduce_op_name:
                 reduce_pos = i
 
-        if map_pos is None or reduce_pos is None:
+        if map_op is None or map_pos is None or reduce_pos is None:
             raise ValueError(
                 f"Could not find map '{map_op_name}' and reduce '{reduce_op_name}' operations"
             )
@@ -272,12 +276,12 @@ class MapToMapResolveReduceDirective(Directive):
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
         optimize_goal="acc",
-        global_default_model: str = None,
+        global_default_model: str | None = None,
         **kwargs,
     ):
         """

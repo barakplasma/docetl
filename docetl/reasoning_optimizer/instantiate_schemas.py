@@ -1,7 +1,7 @@
 import json
 import os
 import re
-from typing import Dict, List, Optional
+from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -57,7 +57,7 @@ class MapOpConfig(BaseModel):
         ...,
         description="Jinja prompt template for the inserted Map operator. Must refer to the input document keys as {{ input.key }}.",
     )
-    output_keys: List[str] = Field(
+    output_keys: list[str] = Field(
         ...,
         description="The keys of the output of the Map operator, to be referenced in the downstream operator's prompt. Can be a single key or a list of keys. Can be new keys or existing keys from the map operator we are rewriting.",
     )
@@ -98,16 +98,16 @@ class ChainingInstantiateSchema(BaseModel):
     - The output_keys of the final MapOpConfig must match the expected output_keys.
     """
 
-    new_ops: List[MapOpConfig] = Field(
+    new_ops: list[MapOpConfig] = Field(
         ..., description="The new Map operators to insert in the chain."
     )
 
     @classmethod
     def validate_chain(
         cls,
-        new_ops: List[MapOpConfig],
-        required_input_keys: List[str],
-        expected_output_keys: List[str],
+        new_ops: list[MapOpConfig],
+        required_input_keys: list[str],
+        expected_output_keys: list[str],
     ) -> None:
         """
         Validates that for each required input key, at least one prompt in new_ops contains {{ input.key }},
@@ -192,7 +192,7 @@ class ChangeModelInstantiateSchema(BaseModel):
 
     @classmethod
     def validate_diff_model_in_list(
-        cls, orig_model, model: str, list_of_model: List[str]
+        cls, orig_model, model: str, list_of_model: list[str]
     ) -> None:
         """
         Validates that the model is in the allowed list_of_model.
@@ -260,7 +260,7 @@ class SubtaskConfig(BaseModel):
         ...,
         description="Jinja template for this subtask. MUST use {{ input.ORIGINAL_KEY }} to reference the same input key as the original map operation. Example: 'Extract basic info from {{ input.document }}'",
     )
-    output_keys: List[str] = Field(
+    output_keys: list[str] = Field(
         ..., description="The output keys this subtask generates"
     )
 
@@ -276,7 +276,7 @@ class IsolatingSubtasksInstantiateSchema(BaseModel):
     Rewrites a Map into Parallel Map -> Map pattern for better subtask isolation.
     """
 
-    subtasks: List[SubtaskConfig] = Field(
+    subtasks: list[SubtaskConfig] = Field(
         ..., description="List of subtasks for the parallel map"
     )
     aggregation_prompt: str = Field(
@@ -292,7 +292,7 @@ class IsolatingSubtasksInstantiateSchema(BaseModel):
             return v
         return MapOpConfig.validate_prompt_contains_input_key(v)
 
-    def validate_subtasks_coverage(self, original_output_keys: List[str]) -> None:
+    def validate_subtasks_coverage(self, original_output_keys: list[str]) -> None:
         """
         Validates that subtasks collectively cover all original output keys.
         """
@@ -453,7 +453,7 @@ class DeterministicDocCompressionInstantiateSchema(BaseModel):
             raise ValueError(f"Code must return a dictionary. Instead the code is: {v}")
         return v
 
-    def validate_code_returns_target_keys(self, target_ops_configs: List[Dict]) -> None:
+    def validate_code_returns_target_keys(self, target_ops_configs: list[dict]) -> None:
         """
         Validates that the code returns dictionary keys that match document fields referenced in target operations.
         """
@@ -478,7 +478,7 @@ class DeterministicDocCompressionInstantiateSchema(BaseModel):
                     f"Code must return dictionary key '{key}' which is referenced in target operation prompts as '{{{{ input.{key} }}}}'"
                 )
 
-    def validate_against_target_ops(self, target_ops_configs: List[Dict]) -> None:
+    def validate_against_target_ops(self, target_ops_configs: list[dict]) -> None:
         """
         Validates that the configuration is appropriate for the target operations.
         """
@@ -713,7 +713,7 @@ class DocumentChunkingInstantiateSchema(BaseModel):
         return v
 
     def validate_stratify_key_in_pipeline(
-        self, pipeline_operations: List[Dict]
+        self, pipeline_operations: list[dict]
     ) -> None:
         """
         Validates that if sampling_config contains a stratify_key, it corresponds to
@@ -759,7 +759,7 @@ class TopKConfig(BaseModel):
         ...,
         description="Query string for finding relevant chunks. For embedding: descriptive phrases. For fts: specific keywords.",
     )
-    keys: List[str] = Field(
+    keys: list[str] = Field(
         ...,
         description="Keys to use for similarity matching, typically ['<split_key>_chunk']",
     )
@@ -787,7 +787,7 @@ class TopKConfig(BaseModel):
 
     @field_validator("keys")
     @classmethod
-    def validate_keys(cls, v: List[str]) -> List[str]:
+    def validate_keys(cls, v: list[str]) -> list[str]:
         if not v:
             raise ValueError("keys cannot be empty")
         return v
@@ -1112,12 +1112,12 @@ class LLMPreFilter(BaseModel):
 class CascadeFilteringInstantiateSchema(BaseModel):
     """Schema for cascade filtering instantiation."""
 
-    code_pre_filters: List[CodePreFilter] = Field(
+    code_pre_filters: list[CodePreFilter] = Field(
         default_factory=list,
         description="List of code-based pre-filters to apply first (cheapest)",
     )
 
-    llm_pre_filters: List[LLMPreFilter] = Field(
+    llm_pre_filters: list[LLMPreFilter] = Field(
         default_factory=list,
         description="List of LLM-based pre-filters using gpt-5-nano (ordered by prompt length, shortest first)",
     )
@@ -1229,11 +1229,11 @@ class MapToMapResolveReduceInstantiateSchema(BaseModel):
         ...,
         description="Jinja prompt template for resolving matched items into a canonical form. Must use {% for input in inputs %} to iterate over matched items.",
     )
-    blocking_conditions: List[str] = Field(
+    blocking_conditions: list[str] = Field(
         ...,
         description="List of Python expressions that determine if two items should be compared. Each expression has access to 'input1' and 'input2' dicts. Example: \"input1['category'].lower() == input2['category'].lower()\"",
     )
-    blocking_keys: List[str] = Field(
+    blocking_keys: list[str] = Field(
         ...,
         description="Keys to use for blocking/grouping items before comparison. Must include at least the reduce_key from the downstream Reduce operation, plus any additional context helpful for resolution.",
     )
@@ -1263,7 +1263,7 @@ class MapToMapResolveReduceInstantiateSchema(BaseModel):
 
     @field_validator("blocking_conditions")
     @classmethod
-    def check_blocking_conditions(cls, v: List[str]) -> List[str]:
+    def check_blocking_conditions(cls, v: list[str]) -> list[str]:
         if not v:
             raise ValueError(
                 "At least one blocking condition must be provided to avoid O(n^2) comparisons"
@@ -1284,7 +1284,7 @@ class MapResolveToMapWithCategoriesInstantiateSchema(BaseModel):
     doing entity resolution deterministically.
     """
 
-    categories: List[str] = Field(
+    categories: list[str] = Field(
         ...,
         description="List of valid category values that the map output should be constrained to. Should include all distinct canonical values discovered from analyzing the data/task.",
     )
@@ -1303,7 +1303,7 @@ class MapResolveToMapWithCategoriesInstantiateSchema(BaseModel):
 
     @field_validator("categories")
     @classmethod
-    def check_categories(cls, v: List[str]) -> List[str]:
+    def check_categories(cls, v: list[str]) -> list[str]:
         if len(v) < 2:
             raise ValueError("At least 2 categories must be provided")
         if len(v) != len(set(v)):
@@ -1325,7 +1325,7 @@ class ArbitraryRewriteInstantiateSchema(BaseModel):
     The pipeline is converted to a JSON string, edits are applied, then parsed back.
     """
 
-    search_replace_edits: List[SearchReplaceEdit] = Field(
+    search_replace_edits: list[SearchReplaceEdit] = Field(
         ...,
         description="List of search/replace edits to apply to the pipeline JSON string. Applied in order, each operating on the result of the previous edit.",
     )

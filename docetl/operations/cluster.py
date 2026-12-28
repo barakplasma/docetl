@@ -3,7 +3,7 @@ from typing import Any
 
 import numpy as np
 from jinja2 import Template
-from pydantic import field_validator
+from pydantic import Field, field_validator
 
 from docetl.utils import ensure_non_jinja_prompt_confirmed, has_jinja_syntax
 
@@ -22,7 +22,7 @@ class ClusterOperation(BaseOperation):
         max_batch_size: int | None = None
         embedding_model: str | None = None
         model: str | None = None
-        validate: list[str] | None = None
+        validation_rules: list[str] | None = Field(None, alias="validate")
 
         @field_validator("summary_prompt")
         @classmethod
@@ -35,6 +35,7 @@ class ClusterOperation(BaseOperation):
                         f"Invalid Jinja2 template in 'summary_prompt': {e}"
                     ) from e
             return v
+
     @classmethod
     def transform_schema(cls, schema, config):
         result = super().transform_schema(schema, config)

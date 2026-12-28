@@ -1,5 +1,5 @@
 from collections import defaultdict
-from typing import Any, Literal, Union
+from typing import Any, ClassVar, Literal, Union
 
 import numpy as np
 from pydantic import Field, field_validator, model_validator
@@ -29,6 +29,7 @@ class SampleOperation(BaseOperation):
     """
 
     class schema(BaseOperation.schema):
+        _runner: ClassVar[Any] = None
         type: str = "sample"
         method: Literal[
             "uniform", "outliers", "custom", "first", "top_embedding", "top_fts"
@@ -171,7 +172,7 @@ class SampleOperation(BaseOperation):
         @model_validator(mode="after")
         def validate_stratify_keys_in_pipeline(self):
             """Warn if stratify keys are not found as doc_id_keys in pipeline."""
-            if self.stratify_key and hasattr(self, "_runner"):
+            if self.stratify_key and self._runner is not None:
                 stratify_key = self.stratify_key
                 if isinstance(stratify_key, list):
                     # Check pipeline config for doc_id_keys
@@ -274,7 +275,7 @@ class SampleOperation(BaseOperation):
         if isinstance(stratify_key, str):
             return lookup_field(item, stratify_key)
         else:  # list of keys
-            return tuple(lookup_field(item, key) for key in stratify_key)
+            return tuple(lookup_field(item, key) for key in stratify_key or [])
 
     def _sample_with_stratification(
         self, input_data: list[dict], method: str

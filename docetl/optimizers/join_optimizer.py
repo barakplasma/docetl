@@ -566,7 +566,7 @@ class JoinOptimizer:
                     )
                 )
                 if not skip_map_gen
-                else (False, None, None)
+                else (False, "", "")
             )
 
             if apply_transformation and not skip_map_gen:
@@ -1037,7 +1037,7 @@ class JoinOptimizer:
     ):
         flat_similarities = [sim[-1] for sim in similarities if sim[-1] != 1]
         hist, bin_edges = np.histogram(flat_similarities, bins=20)
-        max_bar_width, max_count = 50, max(hist)
+        max_bar_width, max_count = 50, int(np.max(hist))
         normalized_hist = [int(count / max_count * max_bar_width) for count in hist]
 
         # Create a dictionary to store true labels
@@ -1192,7 +1192,7 @@ class JoinOptimizer:
         self,
         comparisons: list[tuple[int, int, bool]],
         similarities: list[tuple[int, int, float]],
-    ) -> tuple[float, float, float]:
+    ) -> tuple[float, float]:
         true_labels = np.array([comp[2] for comp in comparisons])
         sim_dict = {(i, j): sim for i, j, sim in similarities}
         sim_scores = np.array([sim_dict[(i, j)] for i, j, _ in comparisons])

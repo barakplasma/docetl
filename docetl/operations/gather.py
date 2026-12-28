@@ -84,7 +84,7 @@ class GatherOperation(BaseOperation):
         """
         super().__init__(*args, **kwargs)
 
-    def syntax_check(self) -> None:
+    def syntax_check(self, context: dict[str, Any] | None = None) -> None:
         """Perform a syntax check on the operation configuration."""
         # Validate the schema using Pydantic
         self.schema(**self.config)
@@ -157,7 +157,7 @@ class GatherOperation(BaseOperation):
         order_key: str,
         main_chunk_start: str,
         main_chunk_end: str,
-        doc_header_key: str,
+        doc_header_key: str | None,
         header_context: str | None = None,
     ) -> str:
         """
@@ -307,7 +307,7 @@ class GatherOperation(BaseOperation):
         self,
         current_chunk: dict,
         chunks: list[dict],
-        doc_header_key: str,
+        doc_header_key: str | None,
     ) -> str:
         """
         Render headers for the current chunk's hierarchy.

@@ -1,6 +1,6 @@
+from typing import Any
 import json
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from litellm import completion
 from pydantic import BaseModel, Field
@@ -24,7 +24,7 @@ class DocCompressionDirective(Directive):
         default="When documents contain irrelevant content and you want to reduce token costs for downstream LLM operations while improving accuracy by having the LLM focus on only the essential content"
     )
 
-    instantiate_schema_type: Type[BaseModel] = Field(
+    instantiate_schema_type: type[BaseModel] = Field(
         default=DocCompressionInstantiateSchema
     )
 
@@ -59,7 +59,7 @@ class DocCompressionDirective(Directive):
         """
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="single_target_compression",
@@ -104,7 +104,7 @@ class DocCompressionDirective(Directive):
     def __hash__(self):
         return hash("DocCompressionDirective")
 
-    def to_string_for_instantiate(self, target_ops_configs: List[Dict]) -> str:
+    def to_string_for_instantiate(self, target_ops_configs: list[dict]) -> str:
         """
         Generate a prompt that asks the agent to output the instantiate schema.
         This prompt explains to the LLM what configuration it needs to generate.
@@ -145,8 +145,8 @@ class DocCompressionDirective(Directive):
 
     def llm_instantiate(
         self,
-        target_ops_configs: List[Dict],
-        input_file_path: str,
+        target_ops_configs: list[dict],
+        input_file_path: str | None,
         agent_llm: str,
         message_history: list | None = None,
     ):
@@ -167,7 +167,7 @@ class DocCompressionDirective(Directive):
         )
         last_error = None
         for _ in range(MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS):
-            resp = completion(
+            resp: Any = completion(
                 model=agent_llm,
                 messages=message_history,
                 response_format=DocCompressionInstantiateSchema,
@@ -177,7 +177,8 @@ class DocCompressionDirective(Directive):
             try:
                 parsed_res = json.loads(resp.choices[0].message.content)
                 schema = DocCompressionInstantiateSchema(**parsed_res)
-                schema.validate_document_keys_exists_in_input(input_file_path)
+                if input_file_path is not None:
+                    schema.validate_document_keys_exists_in_input(input_file_path)
                 message_history.append(
                     {"role": "assistant", "content": resp.choices[0].message.content}
                 )
@@ -193,11 +194,11 @@ class DocCompressionDirective(Directive):
 
     def apply(
         self,
-        global_default_model: str,
-        ops_list: List[Dict],
-        target_ops: List[str],
+        global_default_model: str | None,
+        ops_list: list[dict],
+        target_ops: list[str],
         rewrite: DocCompressionInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         Apply the directive using the instantiate schema configuration.
         Inserts an Extract operation before the first target operation.
@@ -225,11 +226,11 @@ class DocCompressionDirective(Directive):
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
-        global_default_model: str = None,
+        global_default_model: str | None = None,
         **kwargs,
     ):
         """

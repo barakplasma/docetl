@@ -1,6 +1,6 @@
+from typing import Any
 import json
 from copy import deepcopy
-from typing import Dict, List, Type
 
 from litellm import completion
 from pydantic import BaseModel, Field
@@ -24,7 +24,7 @@ class ChunkHeaderSummaryDirective(Directive):
         default="Use only when you have an existing chunking pipeline (Split -> Gather) processing documents with clear hierarchical structure (legal contracts, technical manuals, research papers), and it is evident that chunk-level analysis is not accurate because the chunk needs headers and summaries from other chunks to make sense. This is beneficial when full chunk content in gather would be too verbose, and summarized or structured context is required for correct downstream processing. The target operators should be the split and gather. Make sure you specify these two operators when choosing this directive."
     )
 
-    instantiate_schema_type: Type[BaseModel] = Field(
+    instantiate_schema_type: type[BaseModel] = Field(
         default=ChunkHeaderSummaryInstantiateSchema
     )
 
@@ -58,7 +58,7 @@ class ChunkHeaderSummaryDirective(Directive):
         """,
     )
 
-    test_cases: List[DirectiveTestCase] = Field(
+    test_cases: list[DirectiveTestCase] = Field(
         default_factory=lambda: [
             DirectiveTestCase(
                 name="legal_document_with_structure",
@@ -123,7 +123,7 @@ class ChunkHeaderSummaryDirective(Directive):
     def __hash__(self):
         return hash("ChunkHeaderSummaryDirective")
 
-    def to_string_for_instantiate(self, original_op: Dict) -> str:
+    def to_string_for_instantiate(self, original_op: dict) -> str:
         """
         Generate a prompt for an agent to instantiate this directive.
 
@@ -160,7 +160,7 @@ class ChunkHeaderSummaryDirective(Directive):
 
     def llm_instantiate(
         self,
-        original_op: Dict,
+        original_op: dict,
         agent_llm: str,
         message_history: list | None = None,
     ):
@@ -188,7 +188,7 @@ class ChunkHeaderSummaryDirective(Directive):
         )
         last_error = None
         for _ in range(MAX_DIRECTIVE_INSTANTIATION_ATTEMPTS):
-            resp = completion(
+            resp: Any = completion(
                 model=agent_llm,
                 messages=message_history,
                 response_format=ChunkHeaderSummaryInstantiateSchema,
@@ -212,11 +212,11 @@ class ChunkHeaderSummaryDirective(Directive):
 
     def apply(
         self,
-        global_default_model: str,
-        ops_list: List[Dict],
-        target_ops: List[str],
+        global_default_model: str | None,
+        ops_list: list[dict],
+        target_ops: list[str],
         rewrite: ChunkHeaderSummaryInstantiateSchema,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         Apply the directive to the pipeline config by inserting a parallel_map operation
         between the existing split and gather operations.
@@ -239,7 +239,7 @@ class ChunkHeaderSummaryDirective(Directive):
                     gather_op = op
                     gather_idx = i
 
-        if not split_op or not gather_op:
+        if split_idx is None or gather_idx is None or not split_op or not gather_op:
             raise ValueError(
                 "Both split and gather operations must be provided as target operations"
             )
@@ -295,11 +295,11 @@ class ChunkHeaderSummaryDirective(Directive):
 
     def instantiate(
         self,
-        operators: List[Dict],
-        target_ops: List[str],
+        operators: list[dict],
+        target_ops: list[str],
         agent_llm: str,
         message_history: list | None = None,
-        global_default_model: str = None,
+        global_default_model: str | None = None,
         **kwargs,
     ):
         """

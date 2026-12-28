@@ -7,8 +7,7 @@ import random
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Optional
 
-import jinja2
-from jinja2 import Template
+from jinja2 import Template, nodes
 from litellm import model_cost
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 
@@ -69,9 +68,12 @@ class ResolveOperation(BaseOperation, CascadeMixin):
 
         @model_validator(mode="after")
         def validate_decision_model_constraints(self) -> Any:
-            if uses_decision_model(
-                {"decision_model": self.decision_model}, self.comparison_model
-            ) and self.gleaning is not None:
+            if (
+                uses_decision_model(
+                    {"decision_model": self.decision_model}, self.comparison_model
+                )
+                and self.gleaning is not None
+            ):
                 raise ValueError(
                     "Decision models do not support 'gleaning' on resolve."
                 )
@@ -87,7 +89,7 @@ class ResolveOperation(BaseOperation, CascadeMixin):
                 try:
                     comparison_template = Template(v)
                     comparison_vars = comparison_template.environment.parse(v).find_all(
-                        jinja2.nodes.Name
+                        nodes.Name
                     )
                     comparison_var_names = {var.name for var in comparison_vars}
                     if (
@@ -113,7 +115,7 @@ class ResolveOperation(BaseOperation, CascadeMixin):
                 try:
                     reduction_template = Template(v)
                     reduction_vars = reduction_template.environment.parse(v).find_all(
-                        jinja2.nodes.Name
+                        nodes.Name
                     )
                     reduction_var_names = {var.name for var in reduction_vars}
                     if "inputs" not in reduction_var_names:
@@ -318,7 +320,7 @@ class ResolveOperation(BaseOperation, CascadeMixin):
         )
         return [bool(lbl) for lbl in result.labels], cost
 
-    def syntax_check(self) -> None:
+    def syntax_check(self, context: dict[str, Any] | None = None) -> None:
         context = {"_from_df_accessors": self.runner._from_df_accessors}
         super().syntax_check(context)
 
@@ -658,8 +660,8 @@ class ResolveOperation(BaseOperation, CascadeMixin):
             # then empty the work list so the per-batch loop below no-ops.
             pair_items = [(input_data[i], input_data[j]) for (i, j) in blocked_pairs]
             labels, pair_costs = self._cascade_match_pairs(pair_items, blocking_keys)
-            for (i, j), is_match in zip(blocked_pairs, labels):
-                if is_match:
+            for (i, j), matched in zip(blocked_pairs, labels):
+                if matched:
                     merge_clusters(i, j)
             blocked_pairs = []
 

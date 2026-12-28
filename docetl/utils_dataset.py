@@ -3,13 +3,13 @@ Dataset utility functions for DocETL.
 """
 
 import json
-from typing import Any, Dict, List
+from typing import Any
 
 import yaml
 
 
 def compute_dataset_stats(
-    data: List[Dict[str, Any]], dataset_name: str = "data"
+    data: list[dict[str, Any]], dataset_name: str = "data"
 ) -> str:
     """
     Compute statistics for a dataset by analyzing the actual data.

@@ -78,7 +78,7 @@ def format_query_plan(
                 for line in format_cascade_plan_lines(
                     config["cascade"],
                     op_type=config["type"],
-                    oracle_model=oracle_model,
+                    oracle_model=oracle_model or "?",
                 )
             )
 
@@ -125,7 +125,7 @@ def format_execution_summary(
     execution_time: float,
     token_usage: dict,
     intermediate_dir: str | None,
-    output_path: str,
+    output_path: str | None,
     cascade_roles: dict[str, str] | None = None,
 ) -> str:
     token_lines = ""

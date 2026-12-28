@@ -1,3 +1,4 @@
+from litellm.types.utils import EmbeddingResponse
 import ast
 import asyncio
 import hashlib
@@ -210,7 +211,9 @@ def endpoint_kwargs(
     return {"api_base": base} if base else {}
 
 
-def _request_kwargs(options: dict[str, Any], endpoint: dict[str, str]) -> dict[str, Any]:
+def _request_kwargs(
+    options: dict[str, Any], endpoint: dict[str, str]
+) -> dict[str, Any]:
     return {
         k: v for k, v in options.items() if k not in ("api_base", "base_url")
     } | endpoint
@@ -364,7 +367,7 @@ class APIWrapper(object):
         return prepared
 
     @freezeargs
-    def gen_embedding(self, model: str, input: list[str]) -> list[float]:
+    def gen_embedding(self, model: str, input: Any) -> EmbeddingResponse:
         """
         A cached wrapper around litellm.embedding function.
 
@@ -374,10 +377,10 @@ class APIWrapper(object):
 
         Args:
             model (str): The name of the embedding model to use.
-            input (list[str]): The input text to generate an embedding for.
+            input (list[str]): The texts to embed; @freezeargs passes them on as JSON.
 
         Returns:
-            list[float]: The embedding vector as a list of floats.
+            EmbeddingResponse: LiteLLM's response, with one vector per text.
 
         Note:
             The cache size is set to 1000. Adjust this value based on your memory
@@ -397,7 +400,7 @@ class APIWrapper(object):
 
         with cache as c:
             # Try to get the result from cache
-            result = c.get(key)
+            result: Any = c.get(key)
             if result is None:
                 # If not in cache, compute the embedding
                 if not isinstance(input[0], str):
@@ -415,7 +418,7 @@ class APIWrapper(object):
                     extra_kwargs["api_base"] = self.default_embedding_api_base
 
                 # Use embedding router if available (for fallback models)
-                embedding_fn = (
+                embedding_fn: Any = (
                     self.embedding_router.embedding
                     if self.embedding_router
                     else embedding
@@ -979,7 +982,6 @@ class APIWrapper(object):
                         if "gemini" not in gleaning_model:
                             should_refine_params["additionalProperties"] = False
 
-
                         if self.router and self.fallback_models_config:
                             completion_fn = self._get_router_with_operation_model(
                                 gleaning_model
@@ -987,7 +989,7 @@ class APIWrapper(object):
                         else:
                             completion_fn = completion
 
-                        validator_response = completion_fn(
+                        validator_response: Any = completion_fn(
                             model=gleaning_model,
                             messages=truncate_messages(
                                 validator_messages
@@ -1052,7 +1054,11 @@ class APIWrapper(object):
                             parallel_session_id=parallel_session_id,
                         )
                         parsed_output = self.parse_llm_response(
-                            response, output_schema, tools, False, use_structured_output
+                            response,
+                            output_schema,
+                            json.loads(tools) if tools else None,
+                            False,
+                            use_structured_output,
                         )[0]
                         validator_messages[-1] = {
                             "role": "assistant",
@@ -1067,7 +1073,7 @@ class APIWrapper(object):
                 # If there's validation, handle it here
                 elif validation_config:
                     num_tries = validation_config.get("num_retries", 2) + 1
-                    validation_fn = validation_config.get("validation_fn")
+                    validation_fn = validation_config["validation_fn"]
                     val_rule = validation_config.get("val_rule")
 
                     # Try validation
@@ -1123,7 +1129,7 @@ class APIWrapper(object):
         op_type: str,
         messages: list[dict[str, str]],
         output_schema: dict[str, str],
-        tools: list[dict[str, str]] | None = None,
+        tools: list[dict[str, Any]] | None = None,
         scratchpad: str | None = None,
         timeout_seconds: int = 120,
         max_retries_per_timeout: int = 2,
@@ -1203,7 +1209,7 @@ class APIWrapper(object):
         max_retries = max_retries_per_timeout
         attempt = 0
         rate_limited_attempt = 0
-        while attempt <= max_retries:
+        while True:
             try:
                 output = timeout(timeout_seconds)(self._cached_call_llm)(
                     key,
@@ -1271,7 +1277,7 @@ class APIWrapper(object):
                 )
                 time.sleep(1)
             except TimeoutError:
-                if attempt == max_retries:
+                if attempt >= max_retries:
                     self.runner.console.log(
                         f"[bold red]LLM call timed out after {max_retries + 1} attempts[/bold red]"
                     )
@@ -1324,6 +1330,7 @@ class APIWrapper(object):
         if use_structured_output:
             use_tools = False
 
+        request_tools: list[dict[str, Any]] | None = None
         if tools is None and use_tools and not use_structured_output:
             if scratchpad is not None:
                 props["updated_scratchpad"] = {"type": "string"}
@@ -1336,7 +1343,7 @@ class APIWrapper(object):
                 parameters["additionalProperties"] = False
 
             if is_snowflake(model):
-                tools = [
+                request_tools = [
                     {
                         "tool_spec": {
                             "type": "generic",
@@ -1347,7 +1354,7 @@ class APIWrapper(object):
                     }
                 ]
             else:
-                tools = [
+                request_tools = [
                     {
                         "type": "function",
                         "function": {
@@ -1358,24 +1365,24 @@ class APIWrapper(object):
                     }
                 ]
             if "claude" not in model:
-                tools[0]["additionalProperties"] = False
-                tools[0]["strict"] = True
+                request_tools[0]["additionalProperties"] = False
+                request_tools[0]["strict"] = True
 
             tool_choice = {"type": "function", "function": {"name": "send_output"}}
 
         elif tools is not None:
-            tools = json.loads(tools)
+            custom_tools = json.loads(tools)
             tool_choice = (
                 "required"
-                if any(tool.get("required", False) for tool in tools)
+                if any(tool.get("required", False) for tool in custom_tools)
                 else "auto"
             )
-            tools = [
-                {"type": "function", "function": tool["function"]} for tool in tools
+            request_tools = [
+                {"type": "function", "function": tool["function"]}
+                for tool in custom_tools
             ]
 
         else:
-            tools = None
             tool_choice = None
 
         # Prepare structured output schema if using structured output mode
@@ -1513,12 +1520,12 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
             except Exception as e:
                 _raise_with_provider_hint(model, e)
                 raise e
-        elif tools is not None:
+        elif request_tools is not None:
             try:
                 response = completion_fn(
                     model=model,
                     messages=messages_with_system_prompt,
-                    tools=tools,
+                    tools=request_tools,
                     tool_choice=tool_choice,
                     **extra_litellm_kwargs,
                 )
@@ -1646,7 +1653,7 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
             raise asyncio.CancelledError("Operation was cancelled")
 
         try:
-            response = completion(
+            response: Any = completion(
                 model=model,
                 messages=call_messages,
                 logprobs=True,
@@ -1977,7 +1984,7 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
         self,
         response: Any,
         schema: dict[str, Any] | None = None,
-        tools: list[dict[str, str]] | None = None,
+        tools: list[dict[str, Any]] | None = None,
         manually_fix_errors: bool = False,
         use_structured_output: bool = False,
     ) -> list[dict[str, Any]]:
@@ -2019,7 +2026,7 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
         self,
         response: Any,
         schema: dict[str, Any] | None = None,
-        tools: list[dict[str, str]] | None = None,
+        tools: list[dict[str, Any]] | None = None,
         index: int = 0,
         use_structured_output: bool = False,
     ) -> list[dict[str, Any]]:
@@ -2085,13 +2092,10 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
                             # leave value as-is if parsing fails
                             pass
 
-                # Unwrap nested dict that redundantly nests the same key
-                if (
-                    isinstance(parsed_output[k], dict)
-                    and len(parsed_output[k]) == 1
-                    and k in parsed_output[k]
-                ):
-                    parsed_output[k] = parsed_output[k][k]
+                    # Unwrap nested dict that redundantly nests the same key
+                    v = parsed_output[k]
+                    if isinstance(v, dict) and len(v) == 1 and k in v:
+                        parsed_output[k] = v[k]
 
                 return [parsed_output]
 
@@ -2117,13 +2121,10 @@ Your main result must be sent via send_output. The updated_scratchpad is only fo
                         # leave value as-is if parsing fails
                         pass
 
-                # Unwrap nested dict that redundantly nests the same key
-                if (
-                    isinstance(parsed_output[k], dict)
-                    and len(parsed_output[k]) == 1
-                    and k in parsed_output[k]
-                ):
-                    parsed_output[k] = parsed_output[k][k]
+                    # Unwrap nested dict that redundantly nests the same key
+                    v = parsed_output[k]
+                    if isinstance(v, dict) and len(v) == 1 and k in v:
+                        parsed_output[k] = v[k]
 
             return [parsed_output]
         if is_snowflake(response.model):
