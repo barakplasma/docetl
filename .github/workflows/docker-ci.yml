@@ -38,7 +38,9 @@ jobs:
       uses: docker/build-push-action@v7
       with:
         context: .
-        load: true
+        # PR images never leave this runner, so skip gzip on export. Not on main:
+        # its layers are uploaded to the gha cache, which has a size cap.
+        outputs: type=docker${{ github.event_name == 'pull_request' && ',compression=uncompressed' || '' }}
         provenance: false
         sbom: false
         tags: docetl:latest
